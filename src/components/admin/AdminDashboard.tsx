@@ -14,11 +14,12 @@ import {
   RefreshCw,
   Users,
   Waves,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Panel } from "@/components/ui/Panel";
-import { hasSyncIssue, type AdminFlag, type AdminMetric, type AdminOverview, type AdminUserRow, type HealthStatus, type SyncProblem } from "@/lib/admin";
+import { hasSyncIssue, type AdminActiveMinutes, type AdminFlag, type AdminMetric, type AdminMetrics, type AdminOverview, type AdminUserRow, type HealthStatus, type SyncProblem } from "@/lib/admin";
 import { formatRelativeTime, formatShortDate } from "@/lib/utils";
 
 export type AdminFilter = "all" | "attention" | "watch" | "sync" | "ok" | "other";
@@ -180,34 +181,136 @@ const METRICS: { key: "sleepMinutes" | "restingHeartRate" | "heartRateVariabilit
   },
 ];
 
+const CELL = "min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 dark:bg-slate-800/40";
+const CELL_LABEL = "flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400";
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** The line under a metric: change against usual, an early usual, or when one will show. */
+function usualLine(spec: MetricSpec, { recent, usual, provisional, usualInDays }: AdminMetric): { text: string; title?: string } {
+  if (recent === null) return { text: "No readings" };
+  if (usual === null) {
+    return usualInDays ? { text: `Usual in ${plural(usualInDays, "day")}`, title: "Their usual shows once a few more days of this reading arrive" } : { text: "No usual yet" };
+  }
+  const text = `${spec.delta(recent, usual)} vs ${provisional ? "~" : ""}${spec.format(usual)}`;
+  return provisional ? { text: `${text} · early`, title: "Early usual from only a few days; it settles after 10 days and status checks wait for that" } : { text };
+}
+
 function MetricCell({ spec, metric }: { spec: MetricSpec; metric: AdminMetric }) {
-  const { recent, usual } = metric;
-  const notable = recent !== null && usual !== null && spec.notable(recent, usual);
+  const { recent, usual, provisional } = metric;
+  // An early usual is too thin to call a change notable.
+  const notable = recent !== null && usual !== null && !provisional && spec.notable(recent, usual);
+  const line = usualLine(spec, metric);
   return (
-    <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 dark:bg-slate-800/40">
-      <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+    <div className={CELL}>
+      <div className={CELL_LABEL}>
         <spec.icon className="h-3 w-3" aria-hidden />
         {spec.label}
       </div>
       <div className="mt-0.5 truncate text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{recent !== null ? spec.format(recent) : "—"}</div>
-      <div className={`truncate text-[11px] tabular-nums ${notable ? "font-semibold text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500"}`}>
-        {recent !== null && usual !== null ? `${spec.delta(recent, usual)} vs ${spec.format(usual)}` : usual === null && recent !== null ? "No usual yet" : "No readings"}
+      <div title={line.title} className={`truncate text-[11px] tabular-nums ${notable ? "font-semibold text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500"}`}>
+        {line.text}
       </div>
     </div>
   );
 }
 
-function ReadinessCell({ value }: { value: number | null }) {
-  const tone =
-    value === null ? "text-slate-900 dark:text-white" : value < 50 ? "text-rose-600 dark:text-rose-400" : value < 70 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
+/** Active zone minutes on the latest day, with the 7-day total against the weekly goal. */
+function ActiveMinutesCell({ value }: { value: AdminActiveMinutes | null }) {
+  const met = value !== null && value.week >= value.goal;
+  const share = value ? Math.min(100, Math.round((value.week / value.goal) * 100)) : 0;
   return (
-    <div className="col-span-2 flex min-w-0 items-center justify-between rounded-xl bg-slate-50 px-2.5 py-2 dark:bg-slate-800/40 sm:col-span-1 sm:block">
-      <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+    <div className={`${CELL} col-span-2 sm:col-span-1`}>
+      <div className={CELL_LABEL}>
+        <Zap className="h-3 w-3" aria-hidden />
+        Active min
+      </div>
+      <div className="mt-0.5 flex items-baseline gap-1.5">
+        <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{value ? `${value.latest} min` : "—"}</span>
+        {value && <span className="text-[11px] text-slate-400 dark:text-slate-500">latest day</span>}
+      </div>
+      {value ? (
+        <div className="mt-1 flex items-center gap-2">
+          <div
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700/70"
+            role="meter"
+            aria-valuemin={0}
+            aria-valuemax={value.goal}
+            aria-valuenow={Math.min(value.week, value.goal)}
+            aria-label={`${value.week} of ${value.goal} active minutes this week`}
+          >
+            <div className={`h-full rounded-full ${met ? "bg-emerald-500 dark:bg-emerald-400" : "bg-teal-500/80 dark:bg-teal-400/70"}`} style={{ width: `${share}%` }} />
+          </div>
+          <span className={`shrink-0 text-[11px] tabular-nums ${met ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}`}>
+            {value.week}/{value.goal} wk
+          </span>
+        </div>
+      ) : (
+        <div className="text-[11px] text-slate-400 dark:text-slate-500">No readings</div>
+      )}
+    </div>
+  );
+}
+
+const readinessTone = (value: number | null) =>
+  value === null ? "text-slate-900 dark:text-white" : value < 50 ? "text-rose-600 dark:text-rose-400" : value < 70 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
+
+/**
+ * Readiness over the last 7 days. The scale spans at least 50 to 90, so a steady week reads as
+ * nearly flat rather than a zoomed-in wiggle, and the dashed line marks 70. Missing days break the line.
+ */
+function Sparkline({ trend, className }: { trend: AdminMetrics["readinessTrend"]; className: string }) {
+  const W = 64;
+  const H = 22;
+  const PAD = 2.5;
+  const known = trend.flatMap((d) => (d.score === null ? [] : [d.score]));
+  const lo = Math.min(50, Math.min(...known) - 5);
+  const hi = Math.max(90, Math.max(...known) + 5);
+  const x = (i: number) => PAD + (i * (W - PAD * 2)) / Math.max(trend.length - 1, 1);
+  const y = (score: number) => H - PAD - ((score - lo) / (hi - lo)) * (H - PAD * 2);
+  const segments: string[][] = [];
+  trend.forEach((d, i) => {
+    if (d.score === null) return segments.push([]);
+    if (!segments.length) segments.push([]);
+    segments[segments.length - 1].push(`${x(i).toFixed(1)},${y(d.score).toFixed(1)}`);
+  });
+  const lastIndex = trend.findLastIndex((d) => d.score !== null);
+  if (known.length < 2) return null;
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      width={W}
+      height={H}
+      className={`shrink-0 overflow-visible ${className}`}
+      role="img"
+      aria-label={`Readiness over the last ${trend.length} days: ${trend.map((d) => d.score ?? "no score").join(", ")}`}
+    >
+      <line x1={PAD} x2={W - PAD} y1={y(70)} y2={y(70)} className="stroke-slate-300 dark:stroke-slate-700" strokeWidth={1} strokeDasharray="2 2" />
+      {segments
+        .filter((points) => points.length > 1)
+        .map((points) => (
+          <polyline key={points[0]} points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      {trend.map((d, i) =>
+        d.score === null ? null : <circle key={d.date} cx={x(i)} cy={y(d.score)} r={i === lastIndex ? 2.25 : 1.1} fill="currentColor" />
+      )}
+    </svg>
+  );
+}
+
+function ReadinessCell({ value, trend }: { value: number | null; trend: AdminMetrics["readinessTrend"] }) {
+  const tone = readinessTone(value);
+  const hasTrend = trend.filter((d) => d.score !== null).length >= 2;
+  return (
+    <div className={`${CELL} col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:block`}>
+      <div className={CELL_LABEL}>
         <Gauge className="h-3 w-3" aria-hidden />
         Readiness
       </div>
-      <div className={`mt-0.5 text-sm font-semibold tabular-nums ${tone}`}>{value ?? "—"}</div>
-      <div className="text-[11px] text-slate-400 dark:text-slate-500">Latest day</div>
+      <div className="flex items-center gap-3 sm:mt-0.5 sm:justify-between sm:gap-2">
+        <span className={`text-sm font-semibold tabular-nums ${tone}`}>{value ?? "—"}</span>
+        <Sparkline trend={trend} className={tone} />
+      </div>
+      <div className="text-[11px] text-slate-400 dark:text-slate-500">{hasTrend ? "Last 7 days" : "Latest day"}</div>
     </div>
   );
 }
@@ -292,11 +395,12 @@ function UserCard({ user }: { user: AdminUserRow }) {
       )}
 
       {user.lastDataDate && (
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {METRICS.map(({ key, spec }) => (
             <MetricCell key={key} spec={spec} metric={user.metrics[key]} />
           ))}
-          <ReadinessCell value={user.metrics.readiness} />
+          <ActiveMinutesCell value={user.metrics.activeMinutes} />
+          <ReadinessCell value={user.metrics.readiness} trend={user.metrics.readinessTrend} />
         </div>
       )}
 
@@ -419,7 +523,8 @@ export function AdminDashboard({ overview, filter }: { overview: AdminOverview; 
         <p>
           <span className="font-medium text-slate-600 dark:text-slate-300">How status works.</span> Each user is compared with their own last 30 days. Watch means one body
           system (sleep, heart, or activity) changed on at least 2 of the last 3 days, or a habit or 3-month trend is worth a conversation. Needs attention means a large
-          change, or changes in two systems at once. Metrics show the last 7 days against the 30 before.
+          change, or changes in two systems at once. Metrics show the last 7 days against the 30 before; a usual marked early rests on fewer than 10 days and
+          is not used for status yet. Active minutes are zone minutes from the device, with the week counted against a 150-minute goal.
         </p>
         <p>Automated wellness signals from wearable data, not a medical assessment. No status here can rule out heart disease or an emergency, and All clear only covers what was checked.</p>
       </footer>
