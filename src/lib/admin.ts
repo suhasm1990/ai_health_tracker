@@ -33,10 +33,15 @@ const COVERAGE_DAYS = 14;
 const SUMMARY_DAYS = 7;
 /** Data this recent counts a user as active. */
 const ACTIVE_WITHIN_DAYS = 2;
+/** Days of a reading before the per-user summary shows an early usual, marked as provisional until the full baseline. */
+export const PROVISIONAL_BASELINE_DAYS = 3;
+/** Weekly active minutes most guidelines recommend (150 minutes of moderate activity). */
+export const WEEKLY_ACTIVE_GOAL = 150;
 
 export interface AdminDay {
   date: string;
   steps: number;
+  activeZoneMinutes: number;
   restingHeartRate: number | null;
   heartRateVariability: number | null;
   sleepMinutes: number;
@@ -95,6 +100,18 @@ export interface AdminFlag {
 export interface AdminMetric {
   recent: number | null;
   usual: number | null;
+  /** The usual rests on fewer days than the full baseline needs, so it is an early read. */
+  provisional: boolean;
+  /** With no usual yet: days of this reading still needed before an early usual shows. */
+  usualInDays: number | null;
+}
+
+export interface AdminActiveMinutes {
+  /** Active zone minutes on the newest day with data. */
+  latest: number;
+  /** Total over the 7 days ending at the newest data. */
+  week: number;
+  goal: number;
 }
 
 export interface AdminMetrics {
@@ -102,8 +119,12 @@ export interface AdminMetrics {
   restingHeartRate: AdminMetric;
   heartRateVariability: AdminMetric;
   steps: AdminMetric;
+  /** Null when the device has not sent active minutes in the window. */
+  activeMinutes: AdminActiveMinutes | null;
   /** Latest readiness score. */
   readiness: number | null;
+  /** Readiness on each of the 7 days ending at the newest data, oldest first; null on days without a score. */
+  readinessTrend: { date: string; score: number | null }[];
 }
 
 export interface AdminUserRow extends AdminUserInput {
@@ -269,6 +290,7 @@ interface Assessment {
 
 const COVERAGE: [label: string, has: (d: AdminDay) => boolean][] = [
   ["steps", (d) => d.steps > 0],
+  ["active minutes", (d) => d.activeZoneMinutes > 0],
   ["sleep", (d) => d.sleepMinutes > 0],
   ["sleep stages", (d) => d.sleepStaged],
   ["resting heart rate", (d) => d.restingHeartRate !== null],
@@ -389,13 +411,35 @@ function metricsOf(withData: AdminDay[], lastDataDate: string | null): AdminMetr
   const recentFrom = lastDataDate ? shiftIso(lastDataDate, -(SUMMARY_DAYS - 1)) : "";
   const recent = lastDataDate ? withData.filter((d) => d.date >= recentFrom) : [];
   const usual = lastDataDate ? withData.filter((d) => d.date < recentFrom && d.date >= shiftIso(recentFrom, -BASELINE_WINDOW_DAYS)) : [];
-  const metric = (pick: (d: AdminDay) => number | null): AdminMetric => ({ recent: meanOf(recent, pick), usual: metricBaseline(usual, pick) });
+  const metric = (pick: (d: AdminDay) => number | null): AdminMetric => {
+    const usualDays = usual.filter((d) => isPositive(pick(d))).length;
+    // A display-only early read: status rules still wait for the full baseline in assessHealth.
+    const early = usualDays >= PROVISIONAL_BASELINE_DAYS;
+    return {
+      recent: meanOf(recent, pick),
+      usual: early ? meanOf(usual, pick) : null,
+      provisional: early && usualDays < MIN_STORED_BASELINE_DAYS,
+      usualInDays: early ? null : PROVISIONAL_BASELINE_DAYS - usualDays,
+    };
+  };
+  const byDate = new Map(recent.map((d) => [d.date, d]));
+  const sendsActiveMinutes = [...recent, ...usual].some((d) => d.activeZoneMinutes > 0);
   return {
     sleepMinutes: metric((d) => d.sleepMinutes),
     restingHeartRate: metric((d) => d.restingHeartRate),
     heartRateVariability: metric((d) => d.heartRateVariability),
     steps: metric((d) => d.steps),
+    activeMinutes:
+      lastDataDate && sendsActiveMinutes
+        ? { latest: byDate.get(lastDataDate)?.activeZoneMinutes ?? 0, week: recent.reduce((sum, d) => sum + d.activeZoneMinutes, 0), goal: WEEKLY_ACTIVE_GOAL }
+        : null,
     readiness: [...recent].reverse().find((d) => d.readinessScore !== null)?.readinessScore ?? null,
+    readinessTrend: lastDataDate
+      ? Array.from({ length: SUMMARY_DAYS }, (_, i) => {
+          const date = shiftIso(lastDataDate, i - (SUMMARY_DAYS - 1));
+          return { date, score: byDate.get(date)?.readinessScore ?? null };
+        })
+      : [],
   };
 }
 
@@ -509,6 +553,7 @@ export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
         userId: dailyMetrics.userId,
         date: dailyMetrics.date,
         steps: dailyMetrics.steps,
+        activeZoneMinutes: dailyMetrics.activeZoneMinutes,
         restingHeartRate: dailyMetrics.restingHeartRate,
         heartRateVariability: dailyMetrics.heartRateVariability,
         sleepMinutes: dailyMetrics.sleepMinutes,
