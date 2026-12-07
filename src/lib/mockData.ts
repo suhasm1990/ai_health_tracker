@@ -28,6 +28,10 @@ export const getMockDevices = (): PairedDevice[] => [
     batteryStatus: "HIGH",
     lastSyncTime: minutesAgo(4),
     iconType: "band",
+    via: "Fitbit",
+    sends: ["steps", "resting heart rate", "HRV", "sleep", "breathing rate", "skin temperature"],
+    lastDataTime: minutesAgo(4),
+    firstSeenTime: minutesAgo(120 * 24 * 60),
   },
   {
     id: "pixel-watch-03",
@@ -42,6 +46,10 @@ export const getMockDevices = (): PairedDevice[] => [
     batteryStatus: "MEDIUM",
     lastSyncTime: minutesAgo(18),
     iconType: "watch",
+    via: "Fitbit",
+    sends: ["steps", "heart rate", "blood oxygen", "workouts"],
+    lastDataTime: minutesAgo(18),
+    firstSeenTime: minutesAgo(45 * 24 * 60),
   },
   {
     id: "aria-air-01",
@@ -56,6 +64,10 @@ export const getMockDevices = (): PairedDevice[] => [
     batteryStatus: "FULL",
     lastSyncTime: minutesAgo(14 * 60),
     iconType: "scale",
+    via: "Fitbit",
+    sends: ["weight"],
+    lastDataTime: minutesAgo(14 * 60),
+    firstSeenTime: minutesAgo(200 * 24 * 60),
   },
 ];
 

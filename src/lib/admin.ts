@@ -1,8 +1,11 @@
 import { gte, sql } from "drizzle-orm";
+import type { StoredSource } from "./dataSources";
 import { BASELINE_WINDOW_DAYS, MIN_STORED_BASELINE_DAYS } from "./baseline";
 import { dailyMetrics, users, type Db } from "./db";
 import type { UserSession } from "./session";
 import { DRIFT_WINDOW_DAYS, wellnessSignals } from "./signals";
+import { loadAllSources } from "./dataSources";
+import { SOURCE_RETIRED_DAYS, daysSince, metricsOf as sourceMetrics, silentDaysOf, type SourceKind } from "./health/dataSources";
 import { NEEDS_SIGN_IN, isSyncErrorKind, type SyncErrorKind } from "./syncErrors";
 import { isPositive, meanOf, shiftIso, todayIso } from "./utils";
 
@@ -37,6 +40,8 @@ const ACTIVE_WITHIN_DAYS = 2;
 export const PROVISIONAL_BASELINE_DAYS = 3;
 /** Weekly active minutes most guidelines recommend (150 minutes of moderate activity). */
 export const WEEKLY_ACTIVE_GOAL = 150;
+/** A source first seen this recently is new. */
+const SOURCE_NEW_DAYS = 7;
 
 export interface AdminDay {
   date: string;
@@ -127,6 +132,32 @@ export interface AdminMetrics {
   readinessTrend: { date: string; score: number | null }[];
 }
 
+/** A device or app that sent this user's data. */
+export interface AdminSource {
+  name: string;
+  /** The app or platform it came through, e.g. "Apple Health". */
+  via: string | null;
+  kind: SourceKind;
+  /** Readings it has sent, most telling first. */
+  metrics: string[];
+  lastDataAt: Date;
+  firstSeenAt: Date;
+  /** Days since its last data, when it has gone quiet while another source still sends. */
+  silentDays: number | null;
+  /** No data for over a month: an old device, shown dimmed and never alerted on. */
+  retired: boolean;
+  /** First seen in the last week, after tracking had already seen another source. */
+  isNew: boolean;
+  /** The new source of the same kind that took over once this one went quiet. */
+  replacedBy: string | null;
+}
+
+/** A change in where data comes from: a device gone quiet, a new one, or one replacing another. */
+export interface SourceAlert {
+  kind: "silent" | "new" | "switched";
+  message: string;
+}
+
 export interface AdminUserRow extends AdminUserInput {
   syncStatus: SyncStatus;
   /** Set whenever syncStatus is not "ok". */
@@ -146,6 +177,11 @@ export interface AdminUserRow extends AdminUserInput {
   metrics: AdminMetrics;
   /** The last 14 completed days, oldest first, and whether each one has device data. */
   recentDays: { date: string; hasData: boolean }[];
+  /** Devices and apps that sent data, newest data first. Empty until the nightly sync has recorded them. */
+  sources: AdminSource[];
+  /** For each reading in `receives`, the sources that sent it in the last two weeks. */
+  receivesFrom: Record<string, string[]>;
+  sourceAlerts: SourceAlert[];
 }
 
 export interface AdminOverview {
@@ -452,6 +488,78 @@ function recentDaysOf(withData: AdminDay[], today: string) {
   });
 }
 
+const DAY_MS = 86_400_000;
+const shortDate = (at: Date) => at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const withVia = (s: Pick<AdminSource, "name" | "via">) => (s.via ? `${s.name} via ${s.via}` : s.name);
+
+/** Stored sources with how quiet or new each is. */
+export function adminSources(stored: StoredSource[], now = Date.now()): AdminSource[] {
+  // "New" only means something once tracking had already seen another source a day earlier.
+  const trackingSince = Math.min(...stored.map((s) => Date.parse(s.firstSeenAt)));
+  const isNew = (s: StoredSource) => {
+    const firstSeen = Date.parse(s.firstSeenAt);
+    return now - firstSeen < SOURCE_NEW_DAYS * DAY_MS && firstSeen - trackingSince > DAY_MS;
+  };
+  return stored.map((s) => {
+    const silentDays = silentDaysOf(s, stored, now);
+    // A new device of the same kind that started as this one stopped is a switch, not a broken sync.
+    const replacement =
+      silentDays === null ? undefined : stored.find((n) => n.kind === s.kind && n.key !== s.key && isNew(n) && Date.parse(n.firstSeenAt) >= Date.parse(s.lastDataAt) - DAY_MS);
+    return {
+      name: s.name,
+      via: s.via,
+      kind: s.kind,
+      metrics: sourceMetrics(s.metrics),
+      lastDataAt: new Date(s.lastDataAt),
+      firstSeenAt: new Date(s.firstSeenAt),
+      silentDays: replacement ? null : silentDays,
+      retired: daysSince(s.lastDataAt, now) > SOURCE_RETIRED_DAYS,
+      isNew: isNew(s),
+      replacedBy: replacement?.name ?? null,
+    };
+  });
+}
+
+/**
+ * A source that went quiet while a new one appeared reads as a switch; otherwise each
+ * is its own alert. These explain gaps and baseline jumps but never change health status.
+ */
+export function sourceAlertsOf(sources: AdminSource[]): SourceAlert[] {
+  const alerts: SourceAlert[] = [];
+  const switchedTo = new Set<string>();
+  for (const old of sources.filter((s) => s.replacedBy)) {
+    const replacement = sources.find((n) => n.name === old.replacedBy)!;
+    switchedTo.add(replacement.name);
+    alerts.push({
+      kind: "switched",
+      message: `Switched from ${old.name} to ${withVia(replacement)} around ${shortDate(replacement.firstSeenAt)}. Their usual numbers may shift while the new device settles in.`,
+    });
+  }
+  for (const old of sources.filter((s) => s.silentDays !== null)) {
+    const still = sources.filter((o) => o !== old && o.silentDays === null && !o.retired).map((o) => o.name);
+    alerts.push({
+      kind: "silent",
+      message: `${old.name} has sent nothing for ${old.silentDays} days, while ${still.join(" and ") || "another source"} still sends. They may have stopped wearing it, or its sync is broken.`,
+    });
+  }
+  for (const n of sources.filter((n) => n.isNew && !switchedTo.has(n.name))) {
+    alerts.push({ kind: "new", message: `New source: ${withVia(n)}, first seen ${shortDate(n.firstSeenAt)}. Their usual numbers may shift.` });
+  }
+  return alerts;
+}
+
+/** For each reading received, the sources that sent it within the coverage window. */
+function receivesFromOf(receives: string[], stored: StoredSource[], now: number): Record<string, string[]> {
+  const since = now - COVERAGE_DAYS * DAY_MS;
+  const result: Record<string, string[]> = {};
+  for (const label of receives) {
+    const reading = label === "sleep stages" ? "sleep" : label;
+    const names = stored.filter((s) => s.metrics[reading] && Date.parse(s.metrics[reading]) >= since).map((s) => s.name);
+    if (names.length) result[label] = names;
+  }
+  return result;
+}
+
 /**
  * Attention when any single flag is severe, or when short-term changes show up in two
  * independent body systems (say sleep and heart). Several flags from one system, such as
@@ -473,11 +581,13 @@ function withoutRepeats(flags: AdminFlag[]): AdminFlag[] {
   return flags.filter((f) => f === illness || f.longTerm || f.domain !== "heart" || SEVERITY_ORDER[f.severity] < SEVERITY_ORDER[illness.severity]);
 }
 
-export function assessUser(user: AdminUserInput, days: AdminDay[], now = Date.now()): AdminUserRow {
+export function assessUser(user: AdminUserInput, days: AdminDay[], now = Date.now(), stored: StoredSource[] = []): AdminUserRow {
   const today = todayIso(user.timeZone ?? undefined);
   const withData = days.filter(hasData);
   const lastDataDate = withData.at(-1)?.date ?? null;
   const syncStatus = syncStatusOf(user, now);
+  const coverage = coverageOf(withData, today);
+  const sources = adminSources(stored, now);
   const base = {
     ...user,
     syncStatus,
@@ -486,9 +596,12 @@ export function assessUser(user: AdminUserInput, days: AdminDay[], now = Date.no
     flags: [],
     checked: [],
     dataStopped: false,
-    ...coverageOf(withData, today),
+    ...coverage,
     metrics: metricsOf(withData, lastDataDate),
     recentDays: recentDaysOf(withData, today),
+    sources,
+    receivesFrom: receivesFromOf(coverage.receives, stored, now),
+    sourceAlerts: sourceAlertsOf(sources),
   };
 
   if (!lastDataDate) return { ...base, healthStatus: "unknown", note: "No device data yet" };
@@ -522,8 +635,9 @@ export function assessUser(user: AdminUserInput, days: AdminDay[], now = Date.no
   return { ...row, healthStatus: "ok", note: buildingNote };
 }
 
-/** Sync overdue, signed out, or the device stopped sending data. */
-export const hasSyncIssue = (u: Pick<AdminUserRow, "syncStatus" | "dataStopped">) => u.syncStatus === "stale" || u.syncStatus === "reconnect" || u.dataStopped;
+/** Sync overdue, signed out, or a device stopped sending data (all of them, or one while others continue). */
+export const hasSyncIssue = (u: Pick<AdminUserRow, "syncStatus" | "dataStopped" | "sourceAlerts">) =>
+  u.syncStatus === "stale" || u.syncStatus === "reconnect" || u.dataStopped || u.sourceAlerts.some((a) => a.kind === "silent");
 
 const STATUS_ORDER: Record<HealthStatus, number> = { attention: 0, watch: 1, unknown: 2, limited: 3, ok: 4 };
 
@@ -531,7 +645,7 @@ const STATUS_ORDER: Record<HealthStatus, number> = { attention: 0, watch: 1, unk
 export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
   // One spare day so every time zone's window is fully covered.
   const from = shiftIso(todayIso(), -(DRIFT_WINDOW_DAYS + 1));
-  const [userRows, dayRows] = await Promise.all([
+  const [userRows, dayRows, sourcesByUser] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -567,6 +681,11 @@ export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
       .from(dailyMetrics)
       .where(gte(dailyMetrics.date, from))
       .orderBy(dailyMetrics.date),
+    // Sources are extra detail; a missing table (migration not yet applied) must not break the page.
+    loadAllSources(db).catch((err) => {
+      console.error("Loading data sources failed:", err);
+      return new Map<string, StoredSource[]>();
+    }),
   ]);
 
   const byUser = new Map<string, AdminDay[]>();
@@ -574,7 +693,7 @@ export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
   const rows = userRows
     // An unknown kind (say, written by a newer deploy) reads as a generic error rather than breaking the page.
     .map((user) => ({ ...user, lastSyncError: user.lastSyncError === null || isSyncErrorKind(user.lastSyncError) ? user.lastSyncError : ("error" as const) }))
-    .map((user) => assessUser(user, byUser.get(user.id) ?? []))
+    .map((user) => assessUser(user, byUser.get(user.id) ?? [], Date.now(), sourcesByUser.get(user.id) ?? []))
     .sort((a, b) => STATUS_ORDER[a.healthStatus] - STATUS_ORDER[b.healthStatus] || a.email.localeCompare(b.email));
 
   const count = (match: (u: AdminUserRow) => boolean) => rows.filter(match).length;

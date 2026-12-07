@@ -17,6 +17,16 @@ export interface PairedDevice {
   /** ISO timestamp */
   lastSyncTime: string;
   iconType: DeviceIcon;
+  /** The app or platform its data came through, e.g. "Apple Health" or "Samsung Health". */
+  via?: string;
+  /** Readings it sends, most telling first (e.g. "steps", "HRV"). */
+  sends?: string[];
+  /** ISO time of the newest data seen from it. */
+  lastDataTime?: string;
+  /** ISO time this app first saw data from it; only known with a database. */
+  firstSeenTime?: string;
+  /** Days it has been quiet while another source still sends. */
+  silentDays?: number;
 }
 
 export interface IntradayStepPoint {

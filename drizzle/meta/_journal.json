@@ -64,6 +64,13 @@
       "when": 1795467118876,
       "tag": "0008_record_last_sync_error",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796667966260,
+      "tag": "0009_add_data_sources",
+      "breakpoints": true
     }
   ]
 }

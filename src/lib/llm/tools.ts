@@ -458,6 +458,9 @@ const handlers: Record<string, ToolHandler> = {
           batteryLevel: d.batteryLevel !== undefined ? `${d.batteryLevel}%` : "N/A",
           batteryStatus: d.batteryStatus,
           lastSyncTime: d.lastSyncTime,
+          via: d.via,
+          sends: d.sends,
+          silentDays: d.silentDays,
         })),
       },
       summary: {

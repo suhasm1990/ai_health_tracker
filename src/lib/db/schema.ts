@@ -117,6 +117,31 @@ export const journalEntries = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.date, t.habit] })]
 );
 
+/**
+ * A device or app that has sent a user's health data, as named by Google Health
+ * (e.g. "Apple Watch" via Apple Health, or "Samsung Health" via Health Connect).
+ * `metrics` maps each reading it sent (e.g. "steps") to the newest time it was seen.
+ */
+export const dataSources = pgTable(
+  "data_sources",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    via: text("via"),
+    kind: text("kind").notNull(),
+    platform: text("platform"),
+    manufacturer: text("manufacturer"),
+    model: text("model"),
+    packageName: text("package_name"),
+    metrics: jsonb("metrics").$type<Record<string, string>>().notNull(),
+    firstSeenAt: tstz("first_seen_at").notNull().defaultNow(),
+    lastDataAt: tstz("last_data_at").notNull(),
+    updatedAt: tstz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })]
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type DailyMetricRow = typeof dailyMetrics.$inferSelect;
