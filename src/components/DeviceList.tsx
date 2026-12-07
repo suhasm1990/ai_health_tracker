@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Battery, BatteryCharging, BatteryLow, BatteryMedium, Cpu, Layers, RefreshCw, Scale, Smartphone, Watch, type LucideIcon } from "lucide-react";
+import { Activity, Battery, CalendarClock, BatteryCharging, BatteryLow, BatteryMedium, Cpu, Layers, RefreshCw, Scale, Smartphone, Watch, type LucideIcon } from "lucide-react";
 import type { DeviceIcon, PairedDevice } from "@/lib/types";
 import { formatRelativeTime } from "@/lib/utils";
 
@@ -37,7 +37,26 @@ function batteryLabel(device: PairedDevice): { text: string; title: string; low:
 }
 
 const firmwareLabel = (d: PairedDevice) =>
-  /sync|connected/i.test(d.firmwareVersion ?? "") ? d.firmwareVersion : `v${d.firmwareVersion || d.hardwareVersion}`;
+  /sync|connected/i.test(d.firmwareVersion ?? "") || d.firmwareVersion === d.via ? d.firmwareVersion : `v${d.firmwareVersion || d.hardwareVersion}`;
+
+const sinceLabel = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+/** What the device sends, or that it has gone quiet while another source still sends. */
+function SendsLine({ device }: { device: PairedDevice }) {
+  if (device.silentDays !== undefined) {
+    return (
+      <p className="text-[11px] sm:text-xs font-medium text-amber-600 dark:text-amber-400 line-clamp-2" title="Another source still sends data, so this one may not be worn or syncing">
+        Nothing for {device.silentDays} days{device.sends?.length ? ` · usually sends ${device.sends.join(", ")}` : ""}
+      </p>
+    );
+  }
+  if (!device.sends?.length) return null;
+  return (
+    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 line-clamp-2" title={`Sends ${device.sends.join(", ")}`}>
+      <span className="text-slate-400 dark:text-slate-500">Sends</span> <span className="text-slate-700 dark:text-slate-300">{device.sends.join(", ")}</span>
+    </p>
+  );
+}
 
 /** Battery readout, last-sync age and the sync action; every piece is no-wrap so the row stays on one line. */
 function DeviceStatus({ device, onSync, isSyncing }: { device: PairedDevice; onSync: () => void; isSyncing: boolean }) {
@@ -48,8 +67,8 @@ function DeviceStatus({ device, onSync, isSyncing }: { device: PairedDevice; onS
         <BatteryIcon device={device} />
         <span className={`font-mono font-semibold capitalize ${battery.low ? "text-amber-500 dark:text-amber-400" : "text-slate-700 dark:text-slate-300"}`}>{battery.text}</span>
       </span>
-      <span className="whitespace-nowrap text-[11px]" title={`Last synced: ${device.lastSyncTime}`} suppressHydrationWarning>
-        {formatRelativeTime(device.lastSyncTime)}
+      <span className="whitespace-nowrap text-[11px]" title={device.lastDataTime ? `Last data: ${device.lastDataTime}` : `Last synced: ${device.lastSyncTime}`} suppressHydrationWarning>
+        {formatRelativeTime(device.lastDataTime ?? device.lastSyncTime)}
       </span>
       <button onClick={onSync} disabled={isSyncing} title="Request device sync" aria-label={`Sync ${device.displayName}`} className="p-1 hover:text-emerald-500 dark:hover:text-emerald-400 text-slate-400 dark:text-slate-500 transition-colors">
         <RefreshCw className={`w-3 h-3 ${isSyncing ? "animate-spin text-emerald-500 dark:text-emerald-400" : ""}`} />
@@ -101,7 +120,7 @@ export function DeviceList({ devices, onSync, isSyncing, isDemo, onTryDemo }: De
             const { icon: Icon, className } = DEVICE_ICONS[device.iconType] ?? DEVICE_ICONS.band;
             return (
               // Phone: one compact row per device. Tablet and up: a card with a status footer.
-              <div key={device.id} className="rounded-xl p-2.5 sm:p-3.5 border bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-600 transition-all flex items-center gap-3 sm:block">
+              <div key={device.id} className={`rounded-xl p-2.5 sm:p-3.5 border bg-slate-50/70 dark:bg-slate-800/40 ${device.silentDays !== undefined ? "border-amber-500/40" : "border-slate-200 dark:border-slate-700/60"} hover:border-slate-300 dark:hover:border-slate-600 transition-all flex items-center gap-3 sm:block`}>
                 <div className="flex items-center sm:items-start gap-3 flex-1 min-w-0">
                   <div className="p-2 sm:p-2.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/80 shadow-xs shrink-0">
                     <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${className}`} />
@@ -109,6 +128,7 @@ export function DeviceList({ devices, onSync, isSyncing, isDemo, onTryDemo }: De
                   <div className="flex-1 min-w-0">
                     <h3 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">{device.displayName}</h3>
                     <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">{device.model}</p>
+                    <SendsLine device={device} />
                   </div>
                 </div>
 
@@ -117,10 +137,17 @@ export function DeviceList({ devices, onSync, isSyncing, isDemo, onTryDemo }: De
                 </div>
 
                 <div className="hidden sm:flex mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/40 items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 min-w-0 truncate" title="Firmware or sync protocol">
-                    <Cpu className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                    <span className="truncate">{firmwareLabel(device)}</span>
-                  </div>
+                  {device.firstSeenTime ? (
+                    <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 min-w-0 truncate" title="When this app first saw data from it" suppressHydrationWarning>
+                      <CalendarClock className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                      <span className="truncate">Since {sinceLabel(device.firstSeenTime)}</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 min-w-0 truncate" title="Firmware or sync protocol">
+                      <Cpu className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                      <span className="truncate">{firmwareLabel(device)}</span>
+                    </div>
+                  )}
                   <DeviceStatus device={device} onSync={onSync} isSyncing={isSyncing} />
                 </div>
               </div>

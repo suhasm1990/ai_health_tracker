@@ -1,7 +1,7 @@
 import type { IntradayHeartRatePoint, WorkoutSession } from "../types";
 import { civilInZone, civilToIso, round } from "../utils";
 import type { DataPoint } from "./client";
-import { sourceLabel } from "./sources";
+import { sourceName } from "./dataSources";
 
 /** Map Google Health API / HealthKit exercise types to clean, user-friendly labels */
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -155,7 +155,7 @@ export function parseWorkouts(
     const activeZoneMinutes = summary?.activeZoneMinutes ? Math.round(summary.activeZoneMinutes) : null;
     const elevationGainMeters = summary?.elevationGainMillimeters ? Math.round(summary.elevationGainMillimeters / 1000) : null;
 
-    const sourceDevice = pt.dataSource ? sourceLabel(pt.dataSource) ?? null : null;
+    const sourceDevice = pt.dataSource ? sourceName(pt.dataSource) ?? null : null;
 
     // Heart rate zones
     const zoneDurations = summary?.heartRateZoneDurations;

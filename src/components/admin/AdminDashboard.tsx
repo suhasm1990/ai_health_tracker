@@ -2,9 +2,13 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
+  AppWindow,
   ArrowLeft,
+  ArrowLeftRight,
   CheckCircle2,
   ChevronDown,
+  CircleDot,
+  CirclePlus,
   Clock,
   Eye,
   Footprints,
@@ -12,14 +16,19 @@ import {
   HeartPulse,
   Moon,
   RefreshCw,
+  Scale,
+  Smartphone,
+  Unplug,
   Users,
+  Watch,
   Waves,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Panel } from "@/components/ui/Panel";
-import { hasSyncIssue, type AdminActiveMinutes, type AdminFlag, type AdminMetric, type AdminMetrics, type AdminOverview, type AdminUserRow, type HealthStatus, type SyncProblem } from "@/lib/admin";
+import type { SourceKind } from "@/lib/health/dataSources";
+import { hasSyncIssue, type AdminActiveMinutes, type AdminSource, type SourceAlert, type AdminFlag, type AdminMetric, type AdminMetrics, type AdminOverview, type AdminUserRow, type HealthStatus, type SyncProblem } from "@/lib/admin";
 import { formatRelativeTime, formatShortDate } from "@/lib/utils";
 
 export type AdminFilter = "all" | "attention" | "watch" | "sync" | "ok" | "other";
@@ -74,6 +83,74 @@ function SyncProblemLine({ problem }: { problem: SyncProblem }) {
     </li>
   );
 }
+
+const SOURCE_ICONS: Record<SourceKind, LucideIcon> = {
+  watch: Watch,
+  ring: CircleDot,
+  band: Activity,
+  phone: Smartphone,
+  scale: Scale,
+  "chest strap": HeartPulse,
+  app: AppWindow,
+  other: Activity,
+};
+
+const ALERT_ICONS: Record<SourceAlert["kind"], LucideIcon> = { silent: Unplug, new: CirclePlus, switched: ArrowLeftRight };
+
+/** A change in where the user's data comes from. */
+function SourceAlertLine({ alert }: { alert: SourceAlert }) {
+  const Icon = ALERT_ICONS[alert.kind];
+  const tone = alert.kind === "silent" ? "text-orange-600 dark:text-orange-400" : "text-sky-600 dark:text-sky-400";
+  return (
+    <li className="flex gap-2 text-sm text-slate-700 dark:text-slate-200">
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} aria-hidden />
+      <span className="min-w-0">{alert.message}</span>
+    </li>
+  );
+}
+
+/** One device or app: what it is, what it came through, and how fresh its data is. */
+function SourceChip({ source }: { source: AdminSource }) {
+  const Icon = SOURCE_ICONS[source.kind] ?? Activity;
+  const silent = source.silentDays !== null;
+  const tone = silent
+    ? "border-orange-500/40 bg-orange-500/10"
+    : source.retired
+      ? "border-slate-200 bg-transparent opacity-60 dark:border-slate-800"
+      : "border-slate-200 bg-slate-50 dark:border-slate-700/60 dark:bg-slate-800/50";
+  const title = `${source.name}${source.via ? ` via ${source.via}` : ""}. Sends ${source.metrics.join(", ") || "nothing yet"}. First seen ${source.firstSeenAt.toISOString().slice(0, 10)}.`;
+  return (
+    <li title={title} className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${tone}`}>
+      <Icon className={`h-3.5 w-3.5 shrink-0 ${silent ? "text-orange-600 dark:text-orange-400" : "text-slate-500 dark:text-slate-400"}`} aria-hidden />
+      <span className="truncate font-medium text-slate-800 dark:text-slate-100">{source.name}</span>
+      {source.via && <span className="hidden truncate text-slate-500 dark:text-slate-400 sm:inline">via {source.via}</span>}
+      <span className={`whitespace-nowrap ${silent ? "font-medium text-orange-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>
+        · {silent ? `silent ${source.silentDays}d` : source.replacedBy ? `replaced ${relative(source.lastDataAt)}` : relative(source.lastDataAt)}
+      </span>
+      {source.isNew && <span className="rounded bg-sky-500/15 px-1 text-[10px] font-semibold uppercase text-sky-700 dark:text-sky-300">new</span>}
+    </li>
+  );
+}
+
+function SourcesRow({ sources }: { sources: AdminSource[] }) {
+  return (
+    <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+      <span className="shrink-0 pt-1 text-[11px] text-slate-400 dark:text-slate-500">Synced from</span>
+      {sources.length ? (
+        <ul className="flex min-w-0 flex-wrap gap-1.5">
+          {sources.map((source) => (
+            <SourceChip key={`${source.name}|${source.via}`} source={source} />
+          ))}
+        </ul>
+      ) : (
+        <span className="pt-1 text-xs text-slate-500 dark:text-slate-400">Not recorded yet. The next nightly sync records which devices and apps send data.</span>
+      )}
+    </div>
+  );
+}
+
+/** "steps (iPhone, Apple Watch), HRV (Apple Watch)", or plain labels when sources are not recorded yet. */
+const withSources = (labels: string[], from: Record<string, string[]>) => labels.map((label) => (from[label] ? `${label} (${from[label].join(", ")})` : label)).join(", ");
 
 /** Problems with the nightly job or the app's own setup, which every user's sync status depends on. */
 function JobBanner({ overview }: { overview: AdminOverview }) {
@@ -375,10 +452,13 @@ function UserCard({ user }: { user: AdminUserRow }) {
         </div>
       </div>
 
-      {(user.flags.length > 0 || user.note || syncIssue || user.dataStopped) && (
+      {(user.flags.length > 0 || user.note || syncIssue || user.dataStopped || user.sourceAlerts.length > 0) && (
         <ul className="mt-3 space-y-1.5">
           {user.flags.map((flag) => (
             <FlagLine key={flag.message} flag={flag} />
+          ))}
+          {user.sourceAlerts.map((alert) => (
+            <SourceAlertLine key={alert.message} alert={alert} />
           ))}
           {syncIssue ? (
             <SyncProblemLine problem={syncIssue} />
@@ -417,6 +497,8 @@ function UserCard({ user }: { user: AdminUserRow }) {
         <DataStrip days={user.recentDays} />
       </div>
 
+      <SourcesRow sources={user.sources} />
+
       {(user.checked.length > 0 || user.receives.length > 0) && (
         <details className="group mt-3 text-xs text-slate-500 dark:text-slate-400">
           <summary className="flex cursor-pointer list-none items-center gap-1 font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white [&::-webkit-details-marker]:hidden">
@@ -429,7 +511,7 @@ function UserCard({ user }: { user: AdminUserRow }) {
             </p>
             {user.receives.length > 0 && (
               <p>
-                <span className="font-medium text-slate-600 dark:text-slate-300">Device sends:</span> {user.receives.join(", ")}
+                <span className="font-medium text-slate-600 dark:text-slate-300">Sends:</span> {withSources(user.receives, user.receivesFrom)}
               </p>
             )}
             {user.notReceived.length > 0 && (
@@ -524,7 +606,9 @@ export function AdminDashboard({ overview, filter }: { overview: AdminOverview; 
           <span className="font-medium text-slate-600 dark:text-slate-300">How status works.</span> Each user is compared with their own last 30 days. Watch means one body
           system (sleep, heart, or activity) changed on at least 2 of the last 3 days, or a habit or 3-month trend is worth a conversation. Needs attention means a large
           change, or changes in two systems at once. Metrics show the last 7 days against the 30 before; a usual marked early rests on fewer than 10 days and
-          is not used for status yet. Active minutes are zone minutes from the device, with the week counted against a 150-minute goal.
+          is not used for status yet. Active minutes are zone minutes from the device, with the week counted against a 150-minute goal. Synced from lists each
+          device or app Google Health named as the source of their data, with the app or platform it came through; a device that goes quiet while another
+          still sends counts as a sync issue.
         </p>
         <p>Automated wellness signals from wearable data, not a medical assessment. No status here can rule out heart disease or an emergency, and All clear only covers what was checked.</p>
       </footer>

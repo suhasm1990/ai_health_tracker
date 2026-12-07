@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { getValidAccessToken, refreshAccessTokenOrThrow, type AuthState } from "./auth";
 import { BASELINE_WINDOW_DAYS, MIN_STORED_BASELINE_DAYS, baselineFromDays, hasData } from "./baseline";
+import { recordSources } from "./dataSources";
 import { dailyMetrics, getDb, liveSnapshots, users, workouts, type Db } from "./db";
 import { fetchDailyRange, type StoredWorkout } from "./health/metrics";
 import { calculateReadiness } from "./readiness";
@@ -165,6 +166,7 @@ async function backfill(db: Db, userId: string, token: string, timeZone?: string
     const { days: usable, failed } = usableDays(range.days, stored);
     if (failed) throw new SyncError("no_data", "Google Health returned no data for days that are already stored");
     await saveDays(db, userId, usable, range.workouts, stored);
+    await recordSources(db, userId, token);
     await db.update(users).set({ backfilledAt: new Date(), ...syncSucceeded() }).where(eq(users.id, userId));
   } finally {
     backfilling.delete(userId);
@@ -298,6 +300,7 @@ async function syncUser(db: Db, user: typeof users.$inferSelect): Promise<void> 
   const { days, failed } = usableDays(range.days, context);
   if (failed) throw new SyncError("no_data", `Google Health returned no data for the last ${lookback} days, though some are already stored`);
   await saveDays(db, user.id, days, range.workouts, context);
+  await recordSources(db, user.id, token);
   await Promise.all([
     db.update(users).set(syncSucceeded()).where(eq(users.id, user.id)),
     // Snapshots only matter for the current day.
