@@ -61,15 +61,20 @@ const isAppleSource = (ds: api.DataSource) =>
 
 const isWatchSource = (ds: api.DataSource) => ds.device?.formFactor === "WATCH" || has(ds.device?.model, "watch") || has(ds.device?.displayName, "watch");
 
+const isPhoneSource = (ds: api.DataSource) => ds.device?.formFactor === "PHONE" || has(ds.device?.model, "iphone") || has(ds.device?.displayName, "iphone");
+
+/** Name for Apple data that does not say which device recorded it, such as daily summaries Apple Health works out. */
+export const APPLE_HEALTH = "Apple Health";
+
 /**
- * Human name for a source. Apple data is split by the device that recorded it, so an
- * Apple Watch wearer shows "Apple Watch" for what the watch measured and "iPhone" only
- * for readings the phone itself counted, both via Apple Health.
+ * Human name for a source. Apple data is split by the device that recorded it: "Apple Watch"
+ * for what the watch measured and "iPhone" only when Google names the phone. Apple data that
+ * names neither stays "Apple Health", since an iPhone cannot measure heart rate or HRV.
  */
 export function sourceName(ds: api.DataSource): string | undefined {
   if (isAppleSource(ds)) {
     if (isWatchSource(ds)) return ds.device?.displayName && has(ds.device.displayName, "watch") ? ds.device.displayName : "Apple Watch";
-    return "iPhone";
+    return isPhoneSource(ds) ? "iPhone" : APPLE_HEALTH;
   }
   return ds.device?.displayName || sourceLabel(ds);
 }
@@ -79,6 +84,7 @@ function kindOf(ds: api.DataSource, name: string): SourceKind {
   if (form === "WATCH" || has(name, "watch")) return "watch";
   if (form === "RING" || has(name, "ring", "oura")) return "ring";
   if (form === "PHONE" || has(name, "iphone", "phone")) return "phone";
+  if (name === APPLE_HEALTH) return "app";
   if (form === "SCALE" || has(name, "scale", "aria")) return "scale";
   if (form === "CHEST_STRAP") return "chest strap";
   if (form === "FITNESS_BAND" || has(name, "band", "fitbit", "charge", "inspire")) return "band";
@@ -87,7 +93,7 @@ function kindOf(ds: api.DataSource, name: string): SourceKind {
 
 /** The app or platform a source reached Google through, unless that is the source itself. */
 function viaOf(ds: api.DataSource, name: string): string | null {
-  if (isAppleSource(ds)) return "Apple Health";
+  if (isAppleSource(ds)) return name === APPLE_HEALTH ? null : APPLE_HEALTH;
   const app = appName(ds.application?.packageName);
   if (app && sourceKey(app) !== sourceKey(name)) return app;
   const platform = ds.platform ? (PLATFORM_NAMES[ds.platform] ?? null) : null;
@@ -101,7 +107,9 @@ export function pointTime(pt: api.DataPoint): string | undefined {
     pt.distance?.interval?.endTime ??
     pt.exercise?.interval?.endTime ??
     pt.sleep?.interval?.endTime ??
-    pt.heartRate?.sampleTime ??
+    // Single readings carry an object here, not a string; reading it as one dropped every heart-rate sample.
+    pt.heartRate?.sampleTime?.physicalTime ??
+    pt.oxygenSaturation?.sampleTime?.physicalTime ??
     pt.interval?.endTime ??
     pt.sampleTime;
   if (timed) return timed;
