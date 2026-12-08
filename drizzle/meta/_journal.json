@@ -71,6 +71,13 @@
       "when": 1796667966260,
       "tag": "0009_add_data_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796716700197,
+      "tag": "0010_relabel_apple_sources",
+      "breakpoints": true
     }
   ]
 }

@@ -83,6 +83,13 @@ export interface ExerciseSession {
   metricsSummary?: ExerciseMetricsSummary;
 }
 
+/** When a single reading was taken: an instant plus the wearer's local time. */
+export interface ObservationSampleTime {
+  physicalTime?: string;
+  utcOffset?: string;
+  civilTime?: CivilDateTime;
+}
+
 export interface DataPoint {
   dataSource?: DataSource;
   interval?: Interval;
@@ -95,7 +102,7 @@ export interface DataPoint {
   metricsSummary?: ExerciseMetricsSummary;
   exerciseType?: string;
   activityType?: string;
-  heartRate?: { sampleTime?: string };
+  heartRate?: { sampleTime?: ObservationSampleTime; beatsPerMinute?: string | number };
   heartRateVariability?: { rootMeanSquareOfSuccessiveDifferencesMilliseconds?: number };
   dailyHeartRateVariability?: {
     date?: CivilDate;
@@ -105,7 +112,7 @@ export interface DataPoint {
   dailyRestingHeartRate?: { date?: CivilDate; beatsPerMinute?: string | number };
   dailyRespiratoryRate?: { date?: CivilDate; breathsPerMinute?: number };
   dailySleepTemperatureDerivations?: { date?: CivilDate; nightlyTemperatureCelsius?: number; baselineTemperatureCelsius?: number };
-  oxygenSaturation?: { percentage?: number; sampleTime?: { civilTime?: CivilDateTime } };
+  oxygenSaturation?: { percentage?: number; sampleTime?: ObservationSampleTime };
   weight?: { weightGrams?: number };
   height?: { heightMillimeters?: number };
   sleep?: { interval?: Interval; summary?: SleepSummary; stages?: SleepStageSegmentRaw[]; shortAwakenings?: unknown[] };
