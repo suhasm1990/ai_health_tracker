@@ -48,14 +48,14 @@ export function LoadPanel({ plan, history, baseline, onAsk }: LoadPanelProps) {
         <div className="flex items-center gap-4">
           <Ring value={effort.score} band={effort.target} size={104} stroke={11} colorClass="text-orange-500" label={`Effort ${effort.score} of 100`}>
             <span className="text-3xl font-bold tabular-nums text-slate-900 dark:text-white leading-none">{effort.score}</span>
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-1">effort</span>
+            <span className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-1">effort</span>
           </Ring>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
               Target {effort.target[0]}–{effort.target[1]}
             </div>
             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{effort.advice}</p>
-            <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">Shaded arc = today&apos;s target, set from readiness.</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Shaded arc = today&apos;s target, set from readiness.</p>
           </div>
         </div>
 
@@ -65,14 +65,14 @@ export function LoadPanel({ plan, history, baseline, onAsk }: LoadPanelProps) {
           <div className="mt-3 h-24 flex items-end gap-2">
             {week.map((d) => (
               <div key={d.date} className="flex-1 h-full flex flex-col justify-end items-center gap-1" title={`${d.label}: effort ${d.score}`}>
-                <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">{d.score}</span>
+                <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{d.score}</span>
                 <div className="w-full max-w-8 rounded-t-md bg-gradient-to-t from-orange-500 to-amber-400" style={{ height: `${Math.max(4, d.score)}%` }} />
               </div>
             ))}
           </div>
           <div className="mt-1 flex gap-2">
             {week.map((d) => (
-              <span key={d.date} className="flex-1 text-center text-[10px] text-slate-500 dark:text-slate-400">
+              <span key={d.date} className="flex-1 text-center text-[11px] text-slate-500 dark:text-slate-400">
                 {d.label}
               </span>
             ))}

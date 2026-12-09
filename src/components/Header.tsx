@@ -95,7 +95,7 @@ export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onT
           </div>
           <div>
             <h1 className="font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap leading-tight">AI Health Tracker</h1>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block whitespace-nowrap">Powered by Google Health API</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block whitespace-nowrap">Powered by Google Health API</p>
           </div>
         </div>
 
@@ -116,7 +116,7 @@ export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onT
                 >
                   <span className="truncate max-w-[130px]">{device.displayName}</span>
                   {device.batteryLevel !== undefined && (
-                    <span className={`text-[10px] font-mono font-semibold ${device.batteryLevel <= 25 ? "text-amber-500 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                    <span className={`text-[11px] font-mono font-semibold ${device.batteryLevel <= 25 ? "text-amber-500 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
                       {device.batteryLevel}%
                     </span>
                   )}

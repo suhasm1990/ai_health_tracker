@@ -53,7 +53,7 @@ function SendsLine({ device }: { device: PairedDevice }) {
   if (!device.sends?.length) return null;
   return (
     <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 line-clamp-2" title={`Sends ${device.sends.join(", ")}`}>
-      <span className="text-slate-400 dark:text-slate-500">Sends</span> <span className="text-slate-700 dark:text-slate-300">{device.sends.join(", ")}</span>
+      <span className="text-slate-500 dark:text-slate-400">Sends</span> <span className="text-slate-700 dark:text-slate-300">{device.sends.join(", ")}</span>
     </p>
   );
 }
@@ -70,7 +70,7 @@ function DeviceStatus({ device, onSync, isSyncing }: { device: PairedDevice; onS
       <span className="whitespace-nowrap text-[11px]" title={device.lastDataTime ? `Last data: ${device.lastDataTime}` : `Last synced: ${device.lastSyncTime}`} suppressHydrationWarning>
         {formatRelativeTime(device.lastDataTime ?? device.lastSyncTime)}
       </span>
-      <button onClick={onSync} disabled={isSyncing} title="Request device sync" aria-label={`Sync ${device.displayName}`} className="touch-target p-1.5 rounded-lg hover:text-emerald-500 dark:hover:text-emerald-400 text-slate-400 dark:text-slate-500 transition-colors">
+      <button onClick={onSync} disabled={isSyncing} title="Request device sync" aria-label={`Sync ${device.displayName}`} className="touch-target p-1.5 rounded-lg hover:text-emerald-500 dark:hover:text-emerald-400 text-slate-500 dark:text-slate-400 transition-colors">
         <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-emerald-500 dark:text-emerald-400" : ""}`} />
       </button>
     </div>
@@ -139,12 +139,12 @@ export function DeviceList({ devices, onSync, isSyncing, isDemo, onTryDemo }: De
                 <div className="hidden sm:flex mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/40 items-center justify-between gap-2">
                   {device.firstSeenTime ? (
                     <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 min-w-0 truncate" title="When this app first saw data from it" suppressHydrationWarning>
-                      <CalendarClock className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                      <CalendarClock className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                       <span className="truncate">Since {sinceLabel(device.firstSeenTime)}</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 min-w-0 truncate" title="Firmware or sync protocol">
-                      <Cpu className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                      <Cpu className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                       <span className="truncate">{firmwareLabel(device)}</span>
                     </div>
                   )}

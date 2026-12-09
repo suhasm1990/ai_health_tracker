@@ -80,7 +80,7 @@ export function MetricCard({ title, value, unit, icon: Icon, accent, isLoading =
         <div className="mt-3 pt-2.5 sm:mt-4 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-2 gap-2 text-xs">
           {footerItems.map((item) => (
             <div key={item.label}>
-              <span className="text-slate-400 dark:text-slate-500 text-[11px] block">{item.label}</span>
+              <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{item.label}</span>
               <span className="font-semibold text-slate-700 dark:text-slate-200">{item.value}</span>
             </div>
           ))}

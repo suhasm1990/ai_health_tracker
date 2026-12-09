@@ -127,7 +127,7 @@ function SourceChip({ source }: { source: AdminSource }) {
       <span className={`whitespace-nowrap ${silent ? "font-medium text-orange-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>
         · {silent ? `silent ${source.silentDays}d` : source.replacedBy ? `replaced ${relative(source.lastDataAt)}` : relative(source.lastDataAt)}
       </span>
-      {source.isNew && <span className="rounded bg-sky-500/15 px-1 text-[10px] font-semibold uppercase text-sky-700 dark:text-sky-300">new</span>}
+      {source.isNew && <span className="rounded bg-sky-500/15 px-1 text-[11px] font-semibold uppercase text-sky-700 dark:text-sky-300">new</span>}
     </li>
   );
 }
@@ -135,7 +135,7 @@ function SourceChip({ source }: { source: AdminSource }) {
 function SourcesRow({ sources }: { sources: AdminSource[] }) {
   return (
     <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-      <span className="shrink-0 pt-1 text-[11px] text-slate-400 dark:text-slate-500">Synced from</span>
+      <span className="shrink-0 pt-1 text-[11px] text-slate-500 dark:text-slate-400">Synced from</span>
       {sources.length ? (
         <ul className="flex min-w-0 flex-wrap gap-1.5">
           {sources.map((source) => (
@@ -199,8 +199,8 @@ function SummaryTile({ label, value, total, tone, filter, active }: { label: str
         {label}
       </div>
       <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className={`text-2xl font-bold tabular-nums sm:text-3xl ${value ? t.value : "text-slate-400 dark:text-slate-600"}`}>{value}</span>
-        <span className="text-xs text-slate-400 dark:text-slate-500">of {total}</span>
+        <span className={`text-2xl font-bold tabular-nums sm:text-3xl ${value ? t.value : "text-slate-500 dark:text-slate-600"}`}>{value}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">of {total}</span>
       </div>
     </Link>
   );
@@ -214,7 +214,7 @@ function FlagLine({ flag }: { flag: AdminFlag }) {
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${color}`} aria-hidden />
       <span className="min-w-0">
         {flag.message}
-        {flag.longTerm && <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">ongoing</span>}
+        {flag.longTerm && <span className="ml-1.5 text-xs text-slate-500 dark:text-slate-400">ongoing</span>}
       </span>
     </li>
   );
@@ -284,7 +284,7 @@ function MetricCell({ spec, metric }: { spec: MetricSpec; metric: AdminMetric })
         {spec.label}
       </div>
       <div className="mt-0.5 truncate text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{recent !== null ? spec.format(recent) : "—"}</div>
-      <div title={line.title} className={`truncate text-[11px] tabular-nums ${notable ? "font-semibold text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500"}`}>
+      <div title={line.title} className={`truncate text-[11px] tabular-nums ${notable ? "font-semibold text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400"}`}>
         {line.text}
       </div>
     </div>
@@ -303,7 +303,7 @@ function ActiveMinutesCell({ value }: { value: AdminActiveMinutes | null }) {
       </div>
       <div className="mt-0.5 flex items-baseline gap-1.5">
         <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{value ? `${value.latest} min` : "—"}</span>
-        {value && <span className="text-[11px] text-slate-400 dark:text-slate-500">latest day</span>}
+        {value && <span className="text-[11px] text-slate-500 dark:text-slate-400">latest day</span>}
       </div>
       {value ? (
         <div className="mt-1 flex items-center gap-2">
@@ -317,12 +317,12 @@ function ActiveMinutesCell({ value }: { value: AdminActiveMinutes | null }) {
           >
             <div className={`h-full rounded-full ${met ? "bg-emerald-500 dark:bg-emerald-400" : "bg-teal-500/80 dark:bg-teal-400/70"}`} style={{ width: `${share}%` }} />
           </div>
-          <span className={`shrink-0 text-[11px] tabular-nums ${met ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}`}>
+          <span className={`shrink-0 text-[11px] tabular-nums ${met ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
             {value.week}/{value.goal} wk
           </span>
         </div>
       ) : (
-        <div className="text-[11px] text-slate-400 dark:text-slate-500">No readings</div>
+        <div className="text-[11px] text-slate-500 dark:text-slate-400">No readings</div>
       )}
     </div>
   );
@@ -387,7 +387,7 @@ function ReadinessCell({ value, trend }: { value: number | null; trend: AdminMet
         <span className={`text-sm font-semibold tabular-nums ${tone}`}>{value ?? "—"}</span>
         <Sparkline trend={trend} className={tone} />
       </div>
-      <div className="text-[11px] text-slate-400 dark:text-slate-500">{hasTrend ? "Last 7 days" : "Latest day"}</div>
+      <div className="text-[11px] text-slate-500 dark:text-slate-400">{hasTrend ? "Last 7 days" : "Latest day"}</div>
     </div>
   );
 }
@@ -422,7 +422,7 @@ function initialsOf(user: AdminUserRow) {
 function Meta({ label, children, warn }: { label: string; children: React.ReactNode; warn?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-slate-400 dark:text-slate-500">{label}</dt>
+      <dt className="text-[11px] text-slate-500 dark:text-slate-400">{label}</dt>
       <dd className={`truncate text-xs font-medium ${warn ? "text-orange-600 dark:text-orange-400" : "text-slate-700 dark:text-slate-200"}`}>{children}</dd>
     </div>
   );
@@ -565,7 +565,7 @@ export function AdminDashboard({ overview, filter }: { overview: AdminOverview; 
           <h2 id="users-heading" className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
             <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
             Users
-            <span className="text-sm font-normal text-slate-400">{filter === "all" ? "most concerning first" : FILTER_LABELS[filter].toLowerCase()}</span>
+            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{filter === "all" ? "most concerning first" : FILTER_LABELS[filter].toLowerCase()}</span>
           </h2>
         </div>
         <nav aria-label="Filter users" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">

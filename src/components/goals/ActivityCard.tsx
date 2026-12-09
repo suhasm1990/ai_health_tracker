@@ -82,7 +82,7 @@ export function ActivityCard({ view, today, newBadgeIds, onAsk, onRemove }: Acti
           <NudgeBanner nudge={view.nudge} compact />
           {recent.length > 1 && (
             <div>
-              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Last {recent.length} days</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Last {recent.length} days</div>
               <div className="flex items-end gap-[3px] h-10">
                 {recent.map((d) => (
                   <div key={d.date} title={`${formatLongDate(d.date)}: ${formatMetric(d.value, goal.metric, goal.unit)}`} className={`flex-1 rounded-t-sm bg-gradient-to-t ${style.bar} ${d.date === today ? "opacity-100" : "opacity-60"}`} style={{ height: `${Math.max(4, (d.value / max) * 100)}%` }} />
@@ -92,7 +92,7 @@ export function ActivityCard({ view, today, newBadgeIds, onAsk, onRemove }: Acti
           )}
           <BadgeRow badges={view.badges} newIds={newBadgeIds} size="sm" />
           <div className="flex justify-end gap-1">
-            <button onClick={() => onAsk(`Change my "${goal.title}" goal: `)} className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
+            <button onClick={() => onAsk(`Change my "${goal.title}" goal: `)} className="px-2 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
               Change goal
             </button>
             <RemoveButton label="Stop goal" onConfirm={onRemove} />

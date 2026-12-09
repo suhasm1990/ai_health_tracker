@@ -323,7 +323,7 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{w.activityType}</span>
-                <span className="text-[10px] opacity-75 font-mono">({formatDuration(w.durationMinutes)})</span>
+                <span className="text-[11px] opacity-75 font-mono">({formatDuration(w.durationMinutes)})</span>
               </button>
             );
           })}
@@ -344,7 +344,7 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
                     <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {currentWorkout.activityType}
                     </h4>
-                    <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                       <CheckCircle2 className="w-3 h-3 mr-1" />
                       Completed
                     </span>
@@ -408,7 +408,7 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
                     <Heart className="w-3.5 h-3.5 text-rose-500" />
                     <span>Heart Rate Zone Intensity Breakdown</span>
                   </span>
-                  <span className="text-[11px] text-slate-400">Cardiovascular Demand Distribution</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Cardiovascular Demand Distribution</span>
                 </div>
 
                 {/* Progress bar */}
@@ -479,11 +479,11 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
           {/* Today's movement overview */}
           <div className="flex items-center justify-center sm:justify-end gap-3 text-xs shrink-0 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-700/60 pt-3 sm:pt-0 sm:pl-4">
             <div className="text-center sm:text-right">
-              <span className="text-[11px] text-slate-400 block">Daily Active Zone</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Daily Active Zone</span>
               <span className="font-bold text-teal-600 dark:text-teal-400 text-sm">{today.activeZoneMinutes} AZM</span>
             </div>
             <div className="text-center sm:text-right">
-              <span className="text-[11px] text-slate-400 block">Day Max HR</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Day Max HR</span>
               <span className="font-bold text-rose-500 text-sm">{today.maxHeartRate ? `${today.maxHeartRate} bpm` : "—"}</span>
             </div>
           </div>

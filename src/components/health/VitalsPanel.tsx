@@ -85,7 +85,7 @@ export function VitalsPanel({ today, history, baseline, onAsk }: VitalsPanelProp
               <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{r.value === null ? "—" : formatVital(r.value, r.info)}</span>
               <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">{r.info.unit}</span>
               {r.range && (
-                <div className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                   normal {formatVital(r.range.low, r.info)}–{formatVital(r.range.high, r.info)}
                 </div>
               )}

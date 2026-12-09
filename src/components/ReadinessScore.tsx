@@ -117,7 +117,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
                     </span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">{factor.measured ? `${factor.score}/${factor.max}` : "—"}</span>
                   </div>
-                  <div className={`text-[10px] font-medium mb-1.5 truncate ${textClass}`}>{detail(factor)}</div>
+                  <div className={`text-[11px] font-medium mb-1.5 truncate ${textClass}`}>{detail(factor)}</div>
                   <div className="w-full h-1.5 bg-slate-200/70 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div className={`h-full bg-gradient-to-r rounded-full transition-all duration-1000 ease-out ${bar}`} style={{ width: factor.measured ? `${(factor.score / factor.max) * 100}%` : "0%" }} />
                   </div>
@@ -162,7 +162,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
               <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-none">{sufficient ? score : "—"}</span>
-              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Readiness</span>
+              <span className="text-[11px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-1">Readiness</span>
             </div>
           </div>
 
@@ -175,7 +175,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
                     <span className="font-semibold text-slate-900 dark:text-white">{ring.value}</span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">{ring.target}</span>
                   </div>
-                  <div className={`text-[10px] font-medium ${ring.text}`}>
+                  <div className={`text-[11px] font-medium ${ring.text}`}>
                     {ring.pct}% of {ring.name} Goal
                   </div>
                 </div>

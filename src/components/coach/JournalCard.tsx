@@ -118,7 +118,7 @@ export function JournalCard({ data, error, onToggle }: JournalCardProps) {
             })}
           </ul>
         )}
-        <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">Patterns in your own data, not proof of cause.</p>
+        <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Patterns in your own data, not proof of cause.</p>
       </div>
     </Panel>
   );
@@ -151,9 +151,9 @@ export function MemoryCard({ memories, persistent, onForget, onTell }: MemoryCar
         <ul className="flex-1 space-y-1.5">
           {memories.map((m) => (
             <li key={m.id} className="group flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/50">
-              <span className="shrink-0 mt-0.5 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">{CATEGORY_LABEL[m.category]}</span>
+              <span className="shrink-0 mt-0.5 text-[11px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">{CATEGORY_LABEL[m.category]}</span>
               <span className="flex-1 min-w-0 text-sm text-slate-800 dark:text-slate-100">{m.text}</span>
-              <button onClick={() => onForget(m.id)} aria-label={`Forget: ${m.text}`} className="shrink-0 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors">
+              <button onClick={() => onForget(m.id)} aria-label={`Forget: ${m.text}`} className="shrink-0 p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors">
                 <X className="w-3.5 h-3.5" />
               </button>
             </li>
@@ -164,7 +164,7 @@ export function MemoryCard({ memories, persistent, onForget, onTell }: MemoryCar
         <button onClick={onTell} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
           Tell your coach something
         </button>
-        {!persistent && <span className="text-[11px] text-slate-400 dark:text-slate-500 text-right">Kept for this session only. Connect your account to keep it.</span>}
+        {!persistent && <span className="text-[11px] text-slate-500 dark:text-slate-400 text-right">Kept for this session only. Connect your account to keep it.</span>}
       </div>
     </Panel>
   );

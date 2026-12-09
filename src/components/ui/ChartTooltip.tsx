@@ -46,7 +46,7 @@ export function ChartLegend({ items }: { items: { label: string; swatch: string 
 /** Placeholder shown instead of a chart when a series has no recorded data. */
 export function ChartEmpty({ message }: { message: string }) {
   return (
-    <div className="h-full flex items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 dark:text-slate-500">
+    <div className="h-full flex items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
       {message}
     </div>
   );
