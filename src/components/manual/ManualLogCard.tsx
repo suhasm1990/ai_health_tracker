@@ -146,7 +146,7 @@ function EntryRow({ entry, onRemove }: { entry: ManualEntry; onRemove: (id: stri
           {entry.data.note ? ` · ${entry.data.note}` : ""}
         </div>
       </div>
-      <button onClick={() => onRemove(entry.id)} aria-label={`Delete ${label.toLowerCase()} entry from ${formatShortDate(entry.date)}`} className="touch-target p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">
+      <button onClick={() => onRemove(entry.id)} aria-label={`Delete ${label.toLowerCase()} entry from ${formatShortDate(entry.date)}`} className="touch-target p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">
         <X className="w-4 h-4" />
       </button>
     </li>

@@ -122,7 +122,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove, onCreated
               ))}
             </div>
           </div>
-          <button onClick={dismiss} className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-[11px] font-semibold transition-colors">
+          <button onClick={dismiss} className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold transition-colors">
             Nice!
           </button>
         </div>

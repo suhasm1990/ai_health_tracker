@@ -61,7 +61,7 @@ function WeeklyTooltip({ active, payload, label }: TooltipContent<WeeklyPoint>) 
     <TooltipBox className="min-w-[170px] space-y-2">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
         <span className="font-semibold text-slate-800 dark:text-slate-200">Date: {label}</span>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${rating.color}`}>Score: {day.sleepScore}</span>
+        <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium border ${rating.color}`}>Score: {day.sleepScore}</span>
       </div>
       <div className="space-y-1">
         <TooltipRow label="Total Sleep" value={formatDuration(day.sleepDurationMinutes)} />
@@ -128,14 +128,14 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
         {view === "today" ? (
           <>
             <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${displayClock(today.sleepStartTime, locale)} – ${displayClock(today.sleepEndTime, locale)}` : `Target: ${formatDuration(sleepGoal)}`} />
-            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label="Sleep Score" valueClass="text-indigo-600 dark:text-indigo-400" value={<>{today.sleepScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${rating.label} Quality`} />
+            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label="Sleep Score" valueClass="text-indigo-600 dark:text-indigo-400" value={<>{today.sleepScore} <span className="text-xs font-normal text-slate-500">/ 100</span></>} sub={`${rating.label} Quality`} />
             <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label="Efficiency" valueClass="text-emerald-600 dark:text-emerald-400" value={today.sleepEfficiency ? `${today.sleepEfficiency}%` : "—"} sub="Time asleep vs in bed" />
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Deep + REM Restorative" valueClass="text-purple-600 dark:text-purple-400" value={`${restorativePct}%`} sub={`${formatDuration(restorative)} restorative`} />
           </>
         ) : (
           <>
             <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label={`${days}-Day Daily Avg Sleep`} value={formatDuration(weeklyAvgDuration)} sub="Across logged nights" />
-            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label={`${days}-Day Avg Sleep Score`} valueClass="text-indigo-600 dark:text-indigo-400" value={<>{weeklyAvgScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${weeklyRating.label} Quality`} />
+            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label={`${days}-Day Avg Sleep Score`} valueClass="text-indigo-600 dark:text-indigo-400" value={<>{weeklyAvgScore} <span className="text-xs font-normal text-slate-500">/ 100</span></>} sub={`${weeklyRating.label} Quality`} />
             <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label={`${days}-Day Efficiency`} valueClass="text-emerald-600 dark:text-emerald-400" value={weeklyEfficiency ? `${weeklyEfficiency}%` : "—"} sub="Average sleep consistency" />
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Restorative Deep + REM" valueClass="text-purple-600 dark:text-purple-400" value={`${weeklyRestorativePct}% Avg`} sub="Deep & REM sleep proportion" />
           </>

@@ -49,7 +49,7 @@ function SkeletonCard({ title }: { title: string }) {
     <div className="flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 shadow-xs" aria-hidden>
       <div className="w-[76px] h-[76px] rounded-full border-8 border-slate-200 dark:border-slate-800 animate-pulse shrink-0" />
       <div className="flex-1 space-y-2">
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{title}</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{title}</div>
         <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
         <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
       </div>

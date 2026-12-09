@@ -33,7 +33,7 @@ export function Footer({ apiVersion, onOpenApiTester }: { apiVersion: string; on
           drooping, arm weakness or slurred speech, call emergency services immediately.
         </p>
 
-        <details className="pt-3 border-t border-slate-200/60 dark:border-slate-800/60 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
+        <details className="pt-3 border-t border-slate-200/60 dark:border-slate-800/60 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
           <summary className="cursor-pointer select-none font-medium text-slate-500 dark:text-slate-400">Medical disclaimer & trademarks</summary>
           <p className="mt-2">
             <strong className="text-slate-500 dark:text-slate-400">Medical Disclaimer:</strong> AI Health Tracker is designed strictly for general fitness and wellness tracking and is not a regulated medical device. It is not intended to diagnose, treat, mitigate, cure, or prevent any medical condition or disease. Always seek the advice of a qualified healthcare provider with any medical questions.

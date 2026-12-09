@@ -107,12 +107,12 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
               return (
                 <li key={action.id} className="flex items-center gap-3 py-2.5 last:pb-0">
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${action.done ? "bg-emerald-500 text-white" : action.skipped ? "bg-slate-300 dark:bg-slate-600 text-white dark:text-slate-200" : "border-2 border-slate-300 dark:border-slate-600 text-slate-400"}`}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${action.done ? "bg-emerald-500 text-white" : action.skipped ? "bg-slate-300 dark:bg-slate-600 text-white dark:text-slate-200" : "border-2 border-slate-300 dark:border-slate-600 text-slate-500"}`}
                     aria-hidden
                   >
                     {action.done ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : action.skipped ? <Minus className="w-3.5 h-3.5" strokeWidth={3} /> : <Icon className="w-3 h-3" />}
                   </span>
-                  <span className={`flex-1 min-w-0 text-sm font-medium truncate ${action.done || action.skipped ? "text-slate-400 dark:text-slate-500 line-through decoration-slate-300 dark:decoration-slate-600" : "text-slate-800 dark:text-slate-100"}`}>
+                  <span className={`flex-1 min-w-0 text-sm font-medium truncate ${action.done || action.skipped ? "text-slate-500 dark:text-slate-400 line-through decoration-slate-300 dark:decoration-slate-600" : "text-slate-800 dark:text-slate-100"}`}>
                     {action.label}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{action.detail}</span>

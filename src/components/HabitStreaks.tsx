@@ -72,7 +72,7 @@ export function HabitStreaks({ today, history7Days }: HabitStreaksProps) {
           <div>
             <div className="flex items-center space-x-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Habit Streaks & Milestone Badges</h3>
-              <span className="hidden sm:inline px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Resilience Engine</span>
+              <span className="hidden sm:inline px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Resilience Engine</span>
             </div>
             <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Consistent daily micro-habits compound into long-term vitality</p>
           </div>
@@ -87,8 +87,8 @@ export function HabitStreaks({ today, history7Days }: HabitStreaksProps) {
               <div
                 key={d.date}
                 title={`${d.label}: ${d.steps.toLocaleString()} steps`}
-                className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold transition-all ${
-                  completed ? "bg-emerald-500 text-white shadow-xs" : isToday ? "bg-teal-500/20 text-teal-600 dark:text-teal-400 border border-teal-500/40" : "bg-slate-200 dark:bg-slate-700 text-slate-400"
+                className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold transition-all ${
+                  completed ? "bg-emerald-500 text-white shadow-xs" : isToday ? "bg-teal-500/20 text-teal-600 dark:text-teal-400 border border-teal-500/40" : "bg-slate-200 dark:bg-slate-700 text-slate-500"
                 }`}
               >
                 {completed ? "✓" : isToday ? "•" : "–"}
@@ -109,7 +109,7 @@ export function HabitStreaks({ today, history7Days }: HabitStreaksProps) {
                 </div>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">{title}</h4>
-                  <span className="hidden sm:inline text-[10px] text-slate-500 dark:text-slate-400">{description}</span>
+                  <span className="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400">{description}</span>
                 </div>
               </div>
               <div className="mt-3 flex items-baseline space-x-1.5">
@@ -117,7 +117,7 @@ export function HabitStreaks({ today, history7Days }: HabitStreaksProps) {
                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{unit}</span>
               </div>
               <div className="mt-2.5">
-                <div className="flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span className="truncate">{milestone}</span>
                   <span>{progress}%</span>
                 </div>

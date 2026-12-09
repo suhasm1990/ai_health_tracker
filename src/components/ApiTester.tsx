@@ -145,7 +145,7 @@ export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
                         : "bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
                     }`}
                   >
-                    <span className="font-mono text-[10px] text-cyan-600 dark:text-cyan-400 mr-1.5 font-bold">{preset.method}</span>
+                    <span className="font-mono text-[11px] text-cyan-600 dark:text-cyan-400 mr-1.5 font-bold">{preset.method}</span>
                     <span>{preset.name}</span>
                   </button>
                 );
@@ -200,7 +200,7 @@ export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
                 <span>Response Output{response ? ` (HTTP ${response.status || "error"})` : ""}</span>
               </span>
               {response && (
-                <button onClick={copyResponse} className="flex items-center space-x-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                <button onClick={copyResponse} className="flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? "Copied" : "Copy JSON"}</span>
                 </button>

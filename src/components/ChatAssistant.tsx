@@ -101,7 +101,7 @@ async function requestReply(history: MessageItem[], modelId?: string): Promise<P
 }
 
 const CHIP = "inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border text-slate-700 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 text-[11px] transition-all shadow-xs";
-const ICON_BTN = "touch-target p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors";
+const ICON_BTN = "touch-target p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors";
 
 export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJournalChanged, storageKey }: ChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -242,7 +242,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
               <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500" title="Online" />
             </div>
             {models.length > 0 ? (
-              <label className="flex items-center text-[11px] text-slate-500 dark:text-slate-400">
+              <label className="flex items-center text-xs text-slate-500 dark:text-slate-400">
                 <span className="sr-only">AI model</span>
                 <select
                   value={modelId ?? ""}
@@ -293,7 +293,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
                 <div className={`rounded-2xl p-3.5 shadow-sm ${isUser ? "bg-emerald-600 text-white rounded-tr-sm" : "bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-tl-sm text-slate-800 dark:text-slate-200"}`}>
                   {tools.length > 0 && (
                     <div className="mb-2.5 pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <button onClick={() => setExpandedTools((p) => ({ ...p, [msg.id]: !p[msg.id] }))} className="w-full flex items-center justify-between text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 rounded-lg transition-colors">
+                      <button onClick={() => setExpandedTools((p) => ({ ...p, [msg.id]: !p[msg.id] }))} className="w-full flex items-center justify-between text-xs font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 rounded-lg transition-colors">
                         <span className="flex items-center space-x-1.5">
                           <Wrench className="w-3.5 h-3.5" />
                           <span>
@@ -307,7 +307,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
                           {tools.map((tool, i) => (
                             <div key={i} className="p-2 rounded-lg bg-white/60 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-[11px]">
                               <div className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">⚡ {tool.name}</div>
-                              {tool.resultSummary && <div className="text-slate-600 dark:text-slate-400 mt-0.5 text-[10px]">{tool.resultSummary}</div>}
+                              {tool.resultSummary && <div className="text-slate-600 dark:text-slate-400 mt-0.5 text-[11px]">{tool.resultSummary}</div>}
                             </div>
                           ))}
                         </div>
@@ -315,14 +315,14 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
                     </div>
                   )}
                   <div className={isUser ? "[&_p]:text-white [&_strong]:text-white" : ""}>{renderMarkdown(msg.content)}</div>
-                  <div className={`text-[10px] mt-1.5 text-right ${isUser ? "text-emerald-100/70" : "text-slate-400 dark:text-slate-500"}`}>{msg.timestamp}</div>
+                  <div className={`text-[11px] mt-1.5 text-right ${isUser ? "text-emerald-100/70" : "text-slate-500 dark:text-slate-400"}`}>{msg.timestamp}</div>
                 </div>
               </div>
             </div>
           );
         })}
         {loading && (
-          <div className="flex items-center space-x-2 text-slate-400 dark:text-slate-500 italic p-2 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-100 dark:border-slate-800/60 w-fit">
+          <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400 italic p-2 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-100 dark:border-slate-800/60 w-fit">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500" />
             <span className="text-[11px]">Analyzing Google Health data & synthesizing advice...</span>
           </div>
@@ -375,7 +375,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
         <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-1">
           <span>Can&apos;t detect emergencies. Chest pain or stroke signs: call emergency services.</span>
         </div>
-        <label className="mt-1 flex items-center gap-1.5 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+        <label className="mt-1 flex items-center gap-1.5 px-1 text-xs text-slate-500 dark:text-slate-400">
           <input type="checkbox" checked={saveHistory} onChange={(e) => setPrefs({ saveChatHistory: e.target.checked })} className="accent-emerald-600" />
           {saveHistory ? `History is saved on this device for ${CHAT_TTL_DAYS} days` : "History isn't saved: it's gone when you leave"}
         </label>

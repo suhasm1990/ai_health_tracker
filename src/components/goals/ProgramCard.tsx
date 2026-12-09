@@ -63,11 +63,11 @@ function DayTile({ session, unit, selected, isToday, onSelect }: { session: Sess
         selected ? "border-emerald-500 bg-emerald-500/10 shadow-sm" : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700"
       } ${session.status === "before_start" ? "opacity-40" : ""} ${isToday ? "ring-2 ring-emerald-500/40" : ""}`}
     >
-      <span className={`text-[10px] font-semibold ${isToday ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>{isToday ? "Today" : weekdayOf(session.date)}</span>
-      <span className={`mt-0.5 text-xs font-bold truncate max-w-full ${session.status === "covered" ? "text-slate-400 line-through" : changed || bonus ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-white"}`}>
+      <span className={`text-[11px] font-semibold ${isToday ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>{isToday ? "Today" : weekdayOf(session.date)}</span>
+      <span className={`mt-0.5 text-xs font-bold truncate max-w-full ${session.status === "covered" ? "text-slate-500 line-through" : changed || bonus ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-white"}`}>
         {km > 0 ? `${bonus ? "+" : ""}${bare(km, unit)}` : "–"}
       </span>
-      <span className={`flex items-center gap-1 text-[9px] sm:text-[10px] font-medium truncate max-w-full ${style.text}`}>
+      <span className={`flex items-center gap-1 text-[11px] sm:text-[11px] font-medium truncate max-w-full ${style.text}`}>
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
         {bonus ? "Ran" : style.short}
       </span>
@@ -125,7 +125,7 @@ function PlanChart({ weeks, selected, onSelect }: { weeks: WeekView[]; selected:
           );
         })}
       </div>
-      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
         {(Object.keys(PHASE_FILL) as Phase[]).filter((p) => weeks.some((w) => w.phase === p)).map((p) => (
           <span key={p} className="inline-flex items-center gap-1">
             <span className={`w-2 h-2 rounded-sm ${PHASE_FILL[p]}`} />
@@ -199,7 +199,7 @@ export function ProgramCard({ view, today, newBadgeIds, onAsk, onRemove }: Progr
           <div className="flex items-center gap-2 shrink-0">
             <div className="text-right">
               <div className="text-lg sm:text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">{Math.max(0, daysToRace)}</div>
-              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">days to go</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">days to go</div>
             </div>
             <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
           </div>
@@ -228,7 +228,7 @@ export function ProgramCard({ view, today, newBadgeIds, onAsk, onRemove }: Progr
         </div>
         {session && <SessionDetail session={session} unit={unit} today={today} />}
         {!isThisWeek && view.currentWeekIndex !== null && (
-          <button onClick={() => selectWeek(view.currentWeekIndex!)} className="mt-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+          <button onClick={() => selectWeek(view.currentWeekIndex!)} className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
             Back to this week
           </button>
         )}
@@ -263,7 +263,7 @@ export function ProgramCard({ view, today, newBadgeIds, onAsk, onRemove }: Progr
               <div key={s.label} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{s.label}</div>
                 <div className={`text-base font-bold ${s.className || "text-slate-900 dark:text-white"}`}>{s.value}</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">{s.sub}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{s.sub}</div>
               </div>
             ))}
           </div>
@@ -286,7 +286,7 @@ export function ProgramCard({ view, today, newBadgeIds, onAsk, onRemove }: Progr
                 Training paces and every week
               </button>
               <div className="flex items-center gap-1">
-                <button onClick={() => onAsk(`Change my ${plan.raceName} plan: `)} className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
+                <button onClick={() => onAsk(`Change my ${plan.raceName} plan: `)} className="px-2 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
                   Change plan
                 </button>
                 <RemoveButton label="Stop plan" onConfirm={onRemove} />
@@ -319,7 +319,7 @@ export function ProgramCard({ view, today, newBadgeIds, onAsk, onRemove }: Progr
                       </button>
                     </p>
                   )}
-                  {plan.goalTimeSource === "predicted" && <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">Goal time predicted from your recent race. Re-test mid-plan and tell the coach your new result.</p>}
+                  {plan.goalTimeSource === "predicted" && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Goal time predicted from your recent race. Re-test mid-plan and tell the coach your new result.</p>}
                 </div>
                 <div className="lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 max-h-64 overflow-y-auto">
                   <table className="w-full text-[11px]">

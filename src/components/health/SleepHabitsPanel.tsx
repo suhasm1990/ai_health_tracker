@@ -35,14 +35,14 @@ export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] })
               <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                 <BedDouble className="w-3.5 h-3.5 text-indigo-500" />
                 Bed ~{displayClock(habits.typicalBedtime, locale)}
-                {habits.bedtimeSpreadMin !== null && <span className="text-slate-400 dark:text-slate-500">± {habits.bedtimeSpreadMin} min</span>}
+                {habits.bedtimeSpreadMin !== null && <span className="text-slate-500 dark:text-slate-400">± {habits.bedtimeSpreadMin} min</span>}
               </div>
             )}
             {habits.typicalWake && (
               <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                 <AlarmClock className="w-3.5 h-3.5 text-amber-500" />
                 Up ~{displayClock(habits.typicalWake, locale)}
-                {habits.wakeSpreadMin !== null && <span className="text-slate-400 dark:text-slate-500">± {habits.wakeSpreadMin} min</span>}
+                {habits.wakeSpreadMin !== null && <span className="text-slate-500 dark:text-slate-400">± {habits.wakeSpreadMin} min</span>}
               </div>
             )}
             <p className="text-xs text-slate-500 dark:text-slate-400">Going to bed and waking within about 30 minutes each day helps you fall asleep faster and wake up fresher.</p>
@@ -58,7 +58,7 @@ export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] })
           </div>
           <div className="mt-3 relative h-28 flex items-end gap-2">
             <div className="absolute inset-x-0 border-t border-dashed border-slate-300 dark:border-slate-600" style={{ bottom: `${goalPct}%` }}>
-              <span className="absolute right-0 -top-4 text-[10px] text-slate-400">8h</span>
+              <span className="absolute right-0 -top-4 text-[11px] text-slate-500 dark:text-slate-400">{humanMinutes(goal)} goal</span>
             </div>
             {habits.nights.map((n) => (
               <div key={n.date} className="flex-1 flex flex-col items-center justify-end h-full" title={`${n.label}: ${humanMinutes(n.minutes)}${n.shortfall ? `, ${humanMinutes(n.shortfall)} short` : ""}`}>
@@ -68,7 +68,7 @@ export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] })
           </div>
           <div className="mt-1 flex gap-2">
             {habits.nights.map((n) => (
-              <span key={n.date} className="flex-1 text-center text-[10px] text-slate-500 dark:text-slate-400">
+              <span key={n.date} className="flex-1 text-center text-[11px] text-slate-500 dark:text-slate-400">
                 {n.label}
               </span>
             ))}

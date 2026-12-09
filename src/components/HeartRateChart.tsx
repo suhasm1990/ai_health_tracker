@@ -36,9 +36,9 @@ function IntradayTooltip({ active, payload, label }: TooltipContent<IntradayHear
     <TooltipBox className="p-2.5!">
       <p className="text-slate-500 dark:text-slate-400 font-medium">Time: {label}</p>
       <p className="text-rose-500 dark:text-rose-400 font-bold text-sm">
-        {point.bpm} <span className="text-slate-400 text-xs">bpm</span>
+        {point.bpm} <span className="text-slate-500 dark:text-slate-400 text-xs">bpm</span>
       </p>
-      <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">Zone: {point.zone}</span>
+      <span className="inline-block text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">Zone: {point.zone}</span>
     </TooltipBox>
   );
 }

@@ -191,7 +191,7 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
           </div>
 
           <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5">
-            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">WhatsApp & Message Preview:</span>
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">WhatsApp & Message Preview:</span>
             <pre className="text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">{shareText}</pre>
           </div>
         </div>

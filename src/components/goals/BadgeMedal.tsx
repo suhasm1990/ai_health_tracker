@@ -51,12 +51,12 @@ export function BadgeMedal({ badge, size = "md", isNew = false }: { badge: Badge
           className={`relative ${s.box} rounded-full flex items-center justify-center`}
           style={{ background: `conic-gradient(rgb(16 185 129) ${pct}%, rgb(148 163 184 / 0.25) 0)` }}
         >
-          <div className="absolute inset-[3px] rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
+          <div className="absolute inset-[3px] rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400">
             {pct > 0 ? <Icon className={`${s.icon} opacity-60`} /> : <Lock className="w-3.5 h-3.5" />}
           </div>
         </div>
       )}
-      <span className={`mt-1.5 text-[10px] leading-tight font-medium line-clamp-2 ${badge.earned ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"}`}>{badge.name}</span>
+      <span className={`mt-1.5 text-[11px] leading-tight font-medium line-clamp-2 ${badge.earned ? "text-slate-700 dark:text-slate-200" : "text-slate-500 dark:text-slate-400"}`}>{badge.name}</span>
     </div>
   );
 }
