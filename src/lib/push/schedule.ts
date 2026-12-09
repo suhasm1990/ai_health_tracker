@@ -1,13 +1,22 @@
-import { clockMinutes, minutesClock, targetBedtime, type ReminderKind, type ReminderState, type Settings } from "../settings/types";
+import { clockMinutes, minutesClock, targetBedtime, type ReminderState, type Settings } from "../settings/types";
 import { shiftIso } from "../utils";
 
-/** The bedtime nudge comes this long before target lights-out, to leave time to wind down. */
+/** The bedtime nudge comes this long before lights-out, to leave time to wind down. */
 export const WIND_DOWN_MINUTES = 30;
 /**
- * A reminder may go out up to this long after its time. The job runs hourly and a run can land
- * anywhere in its hour, so a window this wide never misses one; the reminder state stops repeats.
+ * The job runs about once an hour, at any minute within the hour. Sending a nudge up to this much
+ * early means it lands before bedtime rather than after it.
  */
+export const BEDTIME_LEAD_MINUTES = 30;
+/** Start watching for a wake-up this long before the usual wake time, for early mornings. */
+export const WAKE_WATCH_BEFORE_MINUTES = 180;
+/** With no wake-up synced by this long after the usual wake time, the briefing goes out anyway. */
+export const WAKE_FALLBACK_AFTER_MINUTES = 120;
+/** A missed fallback may still go out this long after its time; later than that it is stale. */
 export const SEND_WINDOW_MINUTES = 120;
+/** The evening in which a bedtime nudge can go out: 5 PM to 4 AM. */
+const EVENING_START = 17 * 60;
+const EVENING_LENGTH = 11 * 60;
 
 /** Local calendar date and minutes after midnight at `now` in `timeZone`. */
 export function localClock(now: Date, timeZone?: string | null): { date: string; minutes: number } {
@@ -21,29 +30,70 @@ export function localClock(now: Date, timeZone?: string | null): { date: string;
   return { date: `${get("year")}-${get("month")}-${get("day")}`, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
 }
 
-/** When each reminder is due, "HH:MM" local. */
-export function reminderTimes(settings: Pick<Settings, "wakeTime" | "sleepGoalMinutes">): Record<ReminderKind, string> {
-  return { morning: settings.wakeTime, bedtime: minutesClock(clockMinutes(targetBedtime(settings)) - WIND_DOWN_MINUTES) };
-}
+const wrap = (mins: number) => ((mins % 1440) + 1440) % 1440;
 
-export interface DueReminder {
-  kind: ReminderKind;
-  /** The local date the reminder belongs to (a nudge at 23:30 that goes out at 00:20 still counts for the day before). */
-  date: string;
-}
-
-/** Reminders the user turned on, whose time has come and that were not sent yet for that day. */
-export function dueReminders(settings: Settings, state: ReminderState, now: Date, timeZone?: string | null): DueReminder[] {
+/**
+ * Where `now` sits in a daily window that opens at `start` (minutes after midnight, may be negative
+ * or past 1440) and lasts `length` minutes: minutes since it opened and the local date it opened on,
+ * or null outside it.
+ */
+function inWindow(now: Date, timeZone: string | null | undefined, start: number, length: number) {
   const local = localClock(now, timeZone);
-  const times = reminderTimes(settings);
-  const due: DueReminder[] = [];
-  for (const kind of ["morning", "bedtime"] as const) {
-    if (!settings.reminders[kind]) continue;
-    const since = (local.minutes - clockMinutes(times[kind]) + 1440) % 1440;
-    if (since >= SEND_WINDOW_MINUTES) continue;
-    const date = since > local.minutes ? shiftIso(local.date, -1) : local.date;
-    if (state[kind] === date) continue;
-    due.push({ kind, date });
-  }
-  return due;
+  const since = wrap(local.minutes - start);
+  if (since >= length) return null;
+  const openedOn = since > local.minutes ? shiftIso(local.date, -1) : local.date;
+  return { since, openedOn };
+}
+
+/** The bedtime from the settings alone (sleep goal before usual wake time), used when there is no sleep data to plan from. */
+export const settingsBedtime = (settings: Pick<Settings, "wakeTime" | "sleepGoalMinutes">) => targetBedtime(settings);
+
+/** When the morning briefing goes out at the latest, "HH:MM" local, if no wake-up syncs first. */
+export const morningFallbackTime = (settings: Pick<Settings, "wakeTime">) => minutesClock(clockMinutes(settings.wakeTime) + WAKE_FALLBACK_AFTER_MINUTES);
+
+export interface MorningWindow {
+  /** The local date of the morning. */
+  date: string;
+  /** Past the fallback time: send now even without a synced wake-up. */
+  fallbackDue: boolean;
+}
+
+/**
+ * While the morning briefing is on and unsent, from 3 hours before the usual wake time until the
+ * fallback's send window closes. The caller sends it once a wake-up is seen, or when `fallbackDue`.
+ */
+export function morningWindow(settings: Settings, state: ReminderState, now: Date, timeZone?: string | null): MorningWindow | null {
+  if (!settings.reminders.morning) return null;
+  const wake = clockMinutes(settings.wakeTime);
+  const start = wake - WAKE_WATCH_BEFORE_MINUTES;
+  const at = inWindow(now, timeZone, start, WAKE_WATCH_BEFORE_MINUTES + WAKE_FALLBACK_AFTER_MINUTES + SEND_WINDOW_MINUTES);
+  if (!at) return null;
+  // A window opening the evening before (very early wake times) still belongs to the morning after.
+  const date = start < 0 ? shiftIso(at.openedOn, 1) : at.openedOn;
+  if (state.morning === date) return null;
+  return { date, fallbackDue: at.since >= WAKE_WATCH_BEFORE_MINUTES + WAKE_FALLBACK_AFTER_MINUTES };
+}
+
+/** While the bedtime nudge is on and unsent this evening (5 PM to 4 AM): the date of the evening. */
+export function eveningWindow(settings: Settings, state: ReminderState, now: Date, timeZone?: string | null): { date: string } | null {
+  if (!settings.reminders.bedtime) return null;
+  const at = inWindow(now, timeZone, EVENING_START, EVENING_LENGTH);
+  if (!at || state.bedtime === at.openedOn) return null;
+  return { date: at.openedOn };
+}
+
+/** The nudge time for a bedtime, "HH:MM". */
+export const nudgeTime = (bedtime: string) => minutesClock(clockMinutes(bedtime) - WIND_DOWN_MINUTES);
+
+/**
+ * Whether the nudge for `bedtime` ("HH:MM") should go out in this run: from `lead` minutes before
+ * the nudge time onwards, so an hourly run never delivers it after lights-out.
+ */
+export function bedtimeNudgeDue(bedtime: string, now: Date, timeZone?: string | null, lead = BEDTIME_LEAD_MINUTES): boolean {
+  const at = inWindow(now, timeZone, EVENING_START, EVENING_LENGTH);
+  if (!at) return false;
+  const offset = wrap(clockMinutes(nudgeTime(bedtime)) - EVENING_START);
+  // A nudge time outside the evening (a bedtime before 5:30 PM) goes out as the evening starts.
+  const nudgeAt = offset < EVENING_LENGTH ? offset : 0;
+  return at.since >= nudgeAt - lead;
 }

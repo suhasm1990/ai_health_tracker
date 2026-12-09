@@ -139,3 +139,25 @@ export function parseSleepRecords(points: DataPoint[], timeZone?: string): Map<s
   }
   return byDate;
 }
+
+/** Shorter sessions are naps, which say nothing about having woken up for the day. */
+export const MAIN_SLEEP_MIN_MINUTES = 120;
+
+/**
+ * When the user woke from their main sleep that ended on local `date`, or null when no such
+ * session has synced yet. A session only reaches Google once the device logs the wake-up, so
+ * its presence means the user is up.
+ */
+export function wakeUpOn(points: DataPoint[], date: string, timeZone?: string): Date | null {
+  let wake: Date | null = null;
+  for (const pt of points) {
+    const interval = pt.sleep?.interval ?? pt.interval;
+    if (!interval?.endTime) continue;
+    if (sessionDate(interval.endTime, interval.endUtcOffset, timeZone) !== date) continue;
+    const summary = summaryOf(pt.sleep?.summary ?? pt.summary, pt.sleep?.stages, interval.startTime, interval.endTime);
+    if (Number(summary.minutesAsleep ?? 0) < MAIN_SLEEP_MIN_MINUTES) continue;
+    const end = new Date(interval.endTime);
+    if (Number.isFinite(end.getTime()) && (!wake || end > wake)) wake = end;
+  }
+  return wake;
+}

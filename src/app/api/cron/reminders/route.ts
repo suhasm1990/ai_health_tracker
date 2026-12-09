@@ -3,7 +3,8 @@ import { getDb } from "@/lib/db";
 import { errorResponse, json } from "@/lib/http";
 import { sendDueReminders } from "@/lib/push/run";
 
-export const maxDuration = 60;
+/** Reads each user's wearable and may ask the model for a briefing; allow the platform maximum. */
+export const maxDuration = 300;
 
 const sameSecret = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
