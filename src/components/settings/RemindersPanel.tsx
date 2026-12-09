@@ -6,7 +6,7 @@ import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { usePreferences } from "@/lib/preferences";
 import { currentSubscription, pushSupport, subscribeThisDevice, unsubscribeThisDevice, type PushSupport } from "@/lib/push/client";
 import { clock12 } from "@/lib/push/messages";
-import { reminderTimes, WIND_DOWN_MINUTES } from "@/lib/push/schedule";
+import { morningFallbackTime, nudgeTime, settingsBedtime, WIND_DOWN_MINUTES } from "@/lib/push/schedule";
 
 const BTN = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50";
 
@@ -24,7 +24,6 @@ export function RemindersPanel({ signedIn }: { signedIn: boolean }) {
   const [server, setServer] = useState<ServerState | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const times = reminderTimes(prefs);
 
   const refresh = useCallback(async () => {
     const s = pushSupport();
@@ -85,8 +84,16 @@ export function RemindersPanel({ signedIn }: { signedIn: boolean }) {
       <div className="space-y-3">
         {(
           [
-            ["morning", "Morning briefing", `At ${clock12(times.morning)}, your wake time: yesterday's steps and a link to today's plan.`],
-            ["bedtime", "Bedtime nudge", `At ${clock12(times.bedtime)}, ${WIND_DOWN_MINUTES} minutes before the lights-out time that meets your sleep goal.`],
+            [
+              "morning",
+              "Morning briefing",
+              `After you wake up, once your watch syncs last night's sleep: the coach's read on your sleep, recovery and what matters today. If no sleep syncs, it comes by ${clock12(morningFallbackTime(prefs))}.`,
+            ],
+            [
+              "bedtime",
+              "Bedtime nudge",
+              `${WIND_DOWN_MINUTES} minutes before tonight's bedtime on your Today plan, which moves with your sleep debt and training. Without sleep data, at ${clock12(nudgeTime(settingsBedtime(prefs)))}.`,
+            ],
           ] as const
         ).map(([kind, label, hint]) => (
           <label key={kind} className="flex items-start justify-between gap-4 py-1">
@@ -129,7 +136,7 @@ export function RemindersPanel({ signedIn }: { signedIn: boolean }) {
               {message.text}
             </p>
           )}
-          <p className="text-xs text-slate-500 dark:text-slate-400">Times are in your time zone and may arrive up to an hour late. Nothing is sent unless you turn a reminder on.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Checked about once an hour in your time zone, so the briefing can come up to an hour after you wake, and the nudge up to half an hour early. Nothing is sent unless you turn a reminder on.</p>
         </div>
       </div>
     </Panel>

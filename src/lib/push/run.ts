@@ -1,26 +1,112 @@
 import { and, eq, sql } from "drizzle-orm";
+import { refreshAccessTokenOrThrow, type AuthState } from "../auth";
+import { buildDayPlan, parseClock } from "../coach/dayPlan";
+import { coachStore } from "../coach/store";
 import { dailyMetrics, pushSubscriptions, users, userSettings, type Db } from "../db";
-import { sanitizeSettings } from "../settings/types";
+import { loadGoals } from "../goals/service";
+import { getAllHealthMetrics } from "../health";
+import * as api from "../health/client";
+import { wakeUpOn } from "../health/sleep";
+import { decryptString } from "../session";
+import { minutesClock, sanitizeSettings, type ReminderState } from "../settings/types";
 import { shiftIso } from "../utils";
+import { basicMorningMessage, bedtimeMessage, morningFacts, writeMorningBriefing } from "./briefing";
 import { vapidConfig } from "./config";
-import { reminderMessage } from "./messages";
-import { dueReminders } from "./schedule";
+import type { PushMessage } from "./messages";
+import { bedtimeNudgeDue, eveningWindow, localClock, morningWindow, settingsBedtime } from "./schedule";
 import { sendToUser } from "./send";
 
 export interface ReminderRunResult {
   enabled: boolean;
   checked: number;
   sent: { morning: number; bedtime: number };
+  /** Morning briefings sent because a wake-up synced, versus at the fallback time. */
+  wakeDetected: number;
+  /** Morning briefings the model wrote (the rest used the plan's own words). */
+  written: number;
 }
 
-/** Sends every reminder that is due now, once per user, kind and local day. Meant to run hourly. */
+/** A planned bedtime is worked out again once the nudge is this close, to catch the day's training. */
+const REPLAN_WITHIN_MINUTES = 120;
+/** Sleep sessions read to spot this morning's wake-up. */
+const SLEEP_POINTS = 5;
+
+type Row = {
+  userId: string;
+  data: unknown;
+  state: ReminderState | null;
+  timeZone: string | null;
+  email: string;
+  displayName: string | null;
+  refreshTokenEnc: string | null;
+};
+
+/**
+ * Signs in as the user from their stored refresh token, the way the nightly sync does, so the
+ * reminder sees the same live data and plan as the dashboard. Null when there is no usable token.
+ */
+async function signIn(row: Row): Promise<AuthState | null> {
+  const refreshToken = decryptString(row.refreshTokenEnc ?? undefined);
+  if (!refreshToken) return null;
+  try {
+    const accessToken = await refreshAccessTokenOrThrow(refreshToken);
+    return {
+      // The user's own name and email go along so storing the fetched days leaves their profile as it is.
+      session: { access_token: accessToken, refresh_token: refreshToken, expires_at: Date.now() + 50 * 60_000, user: { id: row.userId, email: row.email, displayName: row.displayName ?? undefined } },
+      isAuthenticated: true,
+      isDemo: false,
+      scope: row.userId,
+    };
+  } catch (err) {
+    console.warn("Reminders: could not refresh a user's Google sign-in:", (err as Error)?.message);
+    return null;
+  }
+}
+
+/** Today's plan exactly as the dashboard builds it, for the user's local `date`. */
+async function planFor(state: AuthState, date: string, timeZone: string | undefined, hour: number, fresh: boolean) {
+  const yesterday = shiftIso(date, -1);
+  const store = coachStore(state, timeZone);
+  const [payload, goals, journal, memories] = await Promise.all([
+    getAllHealthMetrics({ clientDate: date, clientTz: timeZone, forceRefresh: fresh }, state),
+    loadGoals({ state, clientDate: date, clientTz: timeZone }).catch(() => null),
+    store.journal(yesterday).catch(() => []),
+    store.memories().catch(() => []),
+  ]);
+  const habitsYesterday = journal.filter((e) => e.date === yesterday).map((e) => e.habit);
+  const plan = buildDayPlan({
+    today: payload.today,
+    history: payload.history7Days,
+    baseline: payload.baseline,
+    signals: payload.signals,
+    goals: goals?.goals,
+    todayWorkouts: payload.todayWorkouts,
+    hour,
+    loggedYesterday: habitsYesterday,
+  });
+  return { payload, plan, habitsYesterday, memories: memories.map((m) => m.text) };
+}
+
+/**
+ * Sends every reminder that is due now, once per user, kind and local day. Meant to run hourly.
+ * The morning briefing waits for last night's sleep to sync (the wake-up), up to two hours past
+ * the usual wake time; the bedtime nudge follows the bedtime on the user's Today plan.
+ */
 export async function sendDueReminders(db: Db, now = new Date()): Promise<ReminderRunResult> {
-  const result: ReminderRunResult = { enabled: Boolean(vapidConfig()), checked: 0, sent: { morning: 0, bedtime: 0 } };
+  const result: ReminderRunResult = { enabled: Boolean(vapidConfig()), checked: 0, sent: { morning: 0, bedtime: 0 }, wakeDetected: 0, written: 0 };
   if (!result.enabled) return result;
 
   // Only users who turned a reminder on and have at least one subscribed browser.
-  const rows = await db
-    .select({ userId: userSettings.userId, data: userSettings.data, state: userSettings.reminderState, timeZone: users.timeZone })
+  const rows: Row[] = await db
+    .select({
+      userId: userSettings.userId,
+      data: userSettings.data,
+      state: userSettings.reminderState,
+      timeZone: users.timeZone,
+      email: users.email,
+      displayName: users.displayName,
+      refreshTokenEnc: users.refreshTokenEnc,
+    })
     .from(userSettings)
     .innerJoin(users, eq(users.id, userSettings.userId))
     .where(
@@ -32,28 +118,89 @@ export async function sendDueReminders(db: Db, now = new Date()): Promise<Remind
 
   for (const row of rows) {
     result.checked++;
-    const settings = sanitizeSettings(row.data);
-    const due = dueReminders(settings, row.state ?? {}, now, row.timeZone);
-    if (!due.length) continue;
-    const state = { ...(row.state ?? {}) };
-    for (const reminder of due) {
-      let yesterday: { steps: number } | null = null;
-      if (reminder.kind === "morning") {
-        const [day] = await db
-          .select({ steps: dailyMetrics.steps })
-          .from(dailyMetrics)
-          .where(and(eq(dailyMetrics.userId, row.userId), eq(dailyMetrics.date, shiftIso(reminder.date, -1))));
-        yesterday = day ?? null;
-      }
-      try {
-        if ((await sendToUser(db, row.userId, reminderMessage(reminder.kind, settings, yesterday))) > 0) result.sent[reminder.kind]++;
-      } catch (err) {
-        console.warn("Reminder failed for a user:", (err as Error)?.message);
-      }
-      // Marked as handled even if no browser accepted it, so a broken subscription isn't retried all evening.
-      state[reminder.kind] = reminder.date;
+    try {
+      await remindUser(db, row, now, result);
+    } catch (err) {
+      console.warn("Reminders failed for a user:", (err as Error)?.message);
     }
-    await db.update(userSettings).set({ reminderState: state }).where(eq(userSettings.userId, row.userId));
   }
   return result;
 }
+
+async function remindUser(db: Db, row: Row, now: Date, result: ReminderRunResult) {
+  const settings = sanitizeSettings(row.data);
+  const before: ReminderState = row.state ?? {};
+  const state: ReminderState = { ...before };
+  const timeZone = row.timeZone ?? undefined;
+  const hour = Math.floor(localClock(now, timeZone).minutes / 60);
+  let auth: AuthState | null | undefined;
+  const signedIn = async () => (auth === undefined ? (auth = await signIn(row)) : auth);
+
+  const send = async (kind: "morning" | "bedtime", date: string, message: PushMessage) => {
+    try {
+      if ((await sendToUser(db, row.userId, message)) > 0) result.sent[kind]++;
+    } catch (err) {
+      console.warn(`Sending the ${kind} reminder failed:`, (err as Error)?.message);
+    }
+    // Marked as handled even if no browser accepted it, so a broken subscription isn't retried all day.
+    state[kind] = date;
+  };
+
+  const morning = morningWindow(settings, before, now, timeZone);
+  if (morning) {
+    const session = await signedIn();
+    const token = session?.session?.access_token;
+    const sleep = token ? await api.listDataPoints(token, "sleep", SLEEP_POINTS) : null;
+    const wokeAt = sleep ? wakeUpOn(sleep.dataPoints ?? [], morning.date, timeZone) : null;
+    if (wokeAt || morning.fallbackDue) {
+      if (wokeAt) result.wakeDetected++;
+      await send("morning", morning.date, await morningMessage(db, row, session, morning.date, timeZone, hour, wokeAt, result));
+    }
+  }
+
+  const evening = eveningWindow(settings, before, now, timeZone);
+  if (evening) {
+    const known = before.plannedBedtime?.date === evening.date ? before.plannedBedtime.at : null;
+    // Reading the wearable every hour from 5 PM is wasteful: re-plan only on the first run and near the nudge.
+    if (!known || bedtimeNudgeDue(known, now, timeZone, REPLAN_WITHIN_MINUTES)) {
+      const session = await signedIn();
+      const sleepPlan = session ? (await planFor(session, evening.date, timeZone, hour, false).catch(() => null))?.plan.sleep ?? null : null;
+      const planned = sleepPlan ? parseClock(sleepPlan.bedtime) : null;
+      const bedtime = planned === null ? settingsBedtime(settings) : minutesClock(planned);
+      state.plannedBedtime = { date: evening.date, at: bedtime };
+      if (bedtimeNudgeDue(bedtime, now, timeZone)) await send("bedtime", evening.date, bedtimeMessage(planned === null ? null : sleepPlan, settings));
+    }
+  }
+
+  if (JSON.stringify(state) !== JSON.stringify(before)) {
+    await db.update(userSettings).set({ reminderState: state }).where(eq(userSettings.userId, row.userId));
+  }
+}
+
+async function morningMessage(
+  db: Db,
+  row: Row,
+  session: AuthState | null,
+  date: string,
+  timeZone: string | undefined,
+  hour: number,
+  wokeAt: Date | null,
+  result: ReminderRunResult
+): Promise<PushMessage> {
+  if (session) {
+    try {
+      const { payload, plan, habitsYesterday, memories } = await planFor(session, date, timeZone, hour, true);
+      const message = await writeMorningBriefing(morningFacts({ date, payload, plan, wokeAt, habitsYesterday, memories }));
+      if (message.byModel) result.written++;
+      return { title: message.title, body: message.body, url: message.url, tag: message.tag };
+    } catch (err) {
+      console.warn("Morning briefing: reading the day failed, sending the basic one:", (err as Error)?.message);
+    }
+  }
+  const [day] = await db
+    .select({ steps: dailyMetrics.steps })
+    .from(dailyMetrics)
+    .where(and(eq(dailyMetrics.userId, row.userId), eq(dailyMetrics.date, shiftIso(date, -1))));
+  return basicMorningMessage(day ?? null);
+}
+
