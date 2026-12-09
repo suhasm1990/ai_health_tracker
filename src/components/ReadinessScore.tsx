@@ -2,7 +2,7 @@
 
 import { Activity, Flame, Heart, Moon, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GOALS } from "@/lib/constants";
+import { usePreferences } from "@/lib/preferences";
 import { calculateReadiness, type ReadinessBreakdown, type ReadinessFactor, type ReadinessTheme } from "@/lib/readiness";
 import type { DailyMetricSummary, PersonalBaseline } from "@/lib/types";
 import { formatDuration, pct } from "@/lib/utils";
@@ -42,6 +42,7 @@ const RING_GAP = STROKE + 4;
 export function ReadinessScore({ today, history7Days, baseline }: ReadinessScoreProps) {
   // Rings sweep in after mount.
   const [mounted, setMounted] = useState(false);
+  const [{ sleepGoalMinutes: sleepGoal }] = usePreferences();
   useEffect(() => {
     const timer = setTimeout(() => setMounted(true), 150);
     return () => clearTimeout(timer);
@@ -54,7 +55,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
   const rings = [
     { ...RINGS[0], pct: pct(today.steps, today.stepsGoal), value: today.steps.toLocaleString(), target: `/ ${today.stepsGoal.toLocaleString()} steps` },
     { ...RINGS[1], pct: pct(today.caloriesBurned, today.caloriesGoal), value: today.caloriesBurned.toLocaleString(), target: `/ ${today.caloriesGoal.toLocaleString()} kcal` },
-    { ...RINGS[2], pct: pct(today.sleepDurationMinutes, GOALS.sleepMinutes), value: formatDuration(today.sleepDurationMinutes), target: "/ 8h optimal" },
+    { ...RINGS[2], pct: pct(today.sleepDurationMinutes, sleepGoal), value: formatDuration(today.sleepDurationMinutes), target: `/ ${formatDuration(sleepGoal)} goal` },
   ].map((ring, i) => {
     const radius = OUTER_RADIUS - i * RING_GAP;
     const circumference = 2 * Math.PI * radius;

@@ -11,7 +11,8 @@ import { TREND_DAYS, tickInterval, trendDays, trendOptions, type TrendView } fro
 import { useLocale } from "@/hooks/useLocale";
 import { displayClock } from "@/lib/locale";
 import { useChartTheme } from "@/hooks/useChartTheme";
-import { GOALS, SLEEP_STAGE_COLORS } from "@/lib/constants";
+import { SLEEP_STAGE_COLORS } from "@/lib/constants";
+import { usePreferences } from "@/lib/preferences";
 import type { DailyMetricSummary, SleepStage } from "@/lib/types";
 import { formatDuration, meanOf, restorativeMinutes, stageMinutes } from "@/lib/utils";
 
@@ -79,6 +80,7 @@ function WeeklyTooltip({ active, payload, label }: TooltipContent<WeeklyPoint>) 
 
 export function SleepTimeline({ today, history: history7Days, longHistory }: SleepTimelineProps) {
   const [view, setView] = useState<View>("today");
+  const [{ sleepGoalMinutes: sleepGoal }] = usePreferences();
   const theme = useChartTheme();
   const locale = useLocale();
   const views = [{ value: "today" as View, label: "Last night", icon: Clock }, ...trendOptions(longHistory)];
@@ -125,7 +127,7 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3 sm:mb-4 text-xs">
         {view === "today" ? (
           <>
-            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${displayClock(today.sleepStartTime, locale)} – ${displayClock(today.sleepEndTime, locale)}` : `Target: ${formatDuration(GOALS.sleepMinutes)}`} />
+            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${displayClock(today.sleepStartTime, locale)} – ${displayClock(today.sleepEndTime, locale)}` : `Target: ${formatDuration(sleepGoal)}`} />
             <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label="Sleep Score" valueClass="text-indigo-600 dark:text-indigo-400" value={<>{today.sleepScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${rating.label} Quality`} />
             <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label="Efficiency" valueClass="text-emerald-600 dark:text-emerald-400" value={today.sleepEfficiency ? `${today.sleepEfficiency}%` : "—"} sub="Time asleep vs in bed" />
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Deep + REM Restorative" valueClass="text-purple-600 dark:text-purple-400" value={`${restorativePct}%`} sub={`${formatDuration(restorative)} restorative`} />

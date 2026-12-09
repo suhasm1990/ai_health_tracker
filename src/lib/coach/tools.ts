@@ -3,6 +3,8 @@ import type { ToolDefinition } from "../llm/types";
 import { HABIT_KEYS, HABITS, isHabit, MEMORY_CATEGORIES, type MemoryCategory } from "../journal/habits";
 import { loadJournal } from "../journal/service";
 import { isValidIsoDate, shiftIso, todayIso } from "../utils";
+import { manualStore } from "../manual/store";
+import { describeEntry, MANUAL_BACKFILL_DAYS, MANUAL_KINDS, MOODS, parseManualEntry, WORKOUT_TYPES } from "../manual/types";
 import { coachStore } from "./store";
 
 export const COACH_TOOLS: ToolDefinition[] = [
@@ -42,9 +44,47 @@ export const COACH_TOOLS: ToolDefinition[] = [
     description: "Get what logged habits do to the user's next-morning HRV, resting heart rate and sleep, plus recent journal entries. Use for 'what affects my sleep/recovery', 'does alcohol hurt my HRV', or to show habit patterns.",
     parameters: { type: "object", properties: {}, required: [] },
   },
+  {
+    name: "log_entry",
+    description: `Record something the user tells you that no device measured: body weight, a workout their watch missed (e.g. a swim without the watch), water, or mood. It is saved as "logged by you" and shown apart from device data; it never changes step totals, streaks or training-plan progress. Only log what they state as fact, never estimates of your own.`,
+    parameters: {
+      type: "object",
+      properties: {
+        kind: { type: "string", description: "What to record", enum: [...MANUAL_KINDS] },
+        value: { type: "number", description: "weight: the number they said; workout: minutes; water: the amount they said; mood: 1 (rough) to 5 (great)" },
+        unit: { type: "string", description: "weight: kg or lb; water: ml, l or fl_oz. Omit for workout and mood.", enum: ["kg", "lb", "ml", "l", "fl_oz"] },
+        activity: { type: "string", description: "workout only", enum: [...WORKOUT_TYPES] },
+        distance: { type: "number", description: "workout only, when they said it" },
+        distanceUnit: { type: "string", description: "Unit of distance", enum: ["km", "mi"] },
+        date: { type: "string", description: `YYYY-MM-DD (default today), up to ${MANUAL_BACKFILL_DAYS} days back` },
+        note: { type: "string", description: "Short context they gave, e.g. 'watch was charging'" },
+      },
+      required: ["kind", "value"],
+    },
+  },
+  {
+    name: "get_logged_entries",
+    description: "Weight, workouts, water and mood the user typed in themselves over the last 30 days (separate from device data). Use for weight trends or when they ask what they logged.",
+    parameters: { type: "object", properties: {}, required: [] },
+  },
 ];
 
 type Args = Record<string, unknown>;
+
+/** Converts what the user said into the stored metric units. */
+function toStoredValue(args: Args): number {
+  const value = Number(args.value);
+  switch (args.unit) {
+    case "lb":
+      return value / 2.2046226;
+    case "l":
+      return value * 1000;
+    case "fl_oz":
+      return value * 29.5735;
+    default:
+      return value;
+  }
+}
 
 export const coachHandlers: Record<string, (args: Args, ctx: ToolContext) => Promise<ToolResult>> = {
   async remember_fact(args, ctx) {
@@ -83,6 +123,30 @@ export const coachHandlers: Record<string, (args: Args, ctx: ToolContext) => Pro
         method: "Mornings after a day the habit was logged vs mornings after days it wasn't, since the first journal entry. Needs 3 of each. A correlation, not proof of cause.",
       },
       summary: { name: "get_journal_insights", label: "Read Habit Journal", args, resultSummary: ready.length ? ready.map((i) => i.headline).join(" ") : `${journal.recent.length} recent entries, no insights ready yet` },
+    };
+  },
+
+  async log_entry(args, ctx) {
+    const today = ctx.clientDate ?? todayIso(ctx.clientTz);
+    const date = isValidIsoDate(args.date) && args.date <= today && args.date >= shiftIso(today, -MANUAL_BACKFILL_DAYS) ? args.date : today;
+    const summary = { name: "log_entry", label: "Logged by You", args };
+    const distanceKm = typeof args.distance === "number" ? (args.distanceUnit === "mi" ? args.distance * 1.609344 : args.distance) : undefined;
+    const parsed = parseManualEntry({ ...args, value: toStoredValue(args), distanceKm });
+    if ("error" in parsed) return { data: { saved: false, error: parsed.error }, summary: { ...summary, resultSummary: parsed.error } };
+    const entry = await manualStore(ctx.state, ctx.clientTz, ctx.guestId).add({ date, ...parsed });
+    const text = describeEntry(entry);
+    return { data: { saved: true, date, entry: text, shownAs: "Logged by you" }, summary: { ...summary, resultSummary: `${text} on ${date}` } };
+  },
+
+  async get_logged_entries(args, ctx) {
+    const today = ctx.clientDate ?? todayIso(ctx.clientTz);
+    const entries = await manualStore(ctx.state, ctx.clientTz, ctx.guestId).list(shiftIso(today, -MANUAL_BACKFILL_DAYS));
+    return {
+      data: {
+        entries: entries.map((e) => ({ date: e.date, kind: e.kind, entry: describeEntry(e), ...(e.kind === "mood" ? { mood: MOODS[e.value - 1] } : {}), note: e.data.note })),
+        note: "Typed in by the user, not measured by a device. Weight in kg unless the user prefers pounds.",
+      },
+      summary: { name: "get_logged_entries", label: "Read Logged Entries", args, resultSummary: `${entries.length} entries in the last ${MANUAL_BACKFILL_DAYS} days` },
     };
   },
 };

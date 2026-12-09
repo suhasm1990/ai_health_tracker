@@ -33,7 +33,7 @@ const median = (values: number[]) => {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 };
 
-export function sleepHabits(days: DailyMetricSummary[]): SleepHabits {
+export function sleepHabits(days: DailyMetricSummary[], goalMinutes: number = GOALS.sleepMinutes): SleepHabits {
   const recent = days.filter((d) => d.sleepDurationMinutes > 0).slice(-7);
   const beds = recent.map((d) => parseClock(d.sleepStartTime)).filter((m): m is number => m !== null).map(fromSixPm);
   const wakes = recent.map((d) => parseClock(d.sleepEndTime)).filter((m): m is number => m !== null);
@@ -42,7 +42,7 @@ export function sleepHabits(days: DailyMetricSummary[]): SleepHabits {
   const wakeSpread = enough ? spread(wakes) : null;
   // 15 min of typical variation scores about 95; an hour scores about 45.
   const consistency = bedSpread !== null && wakeSpread !== null ? Math.max(0, Math.min(100, Math.round(100 - ((bedSpread + wakeSpread) / 2 - 10) * 1.1))) : null;
-  const nights = recent.map((d) => ({ date: d.date, label: d.label, minutes: d.sleepDurationMinutes, shortfall: Math.max(0, GOALS.sleepMinutes - d.sleepDurationMinutes) }));
+  const nights = recent.map((d) => ({ date: d.date, label: d.label, minutes: d.sleepDurationMinutes, shortfall: Math.max(0, goalMinutes - d.sleepDurationMinutes) }));
   return {
     consistency,
     bedtimeSpreadMin: bedSpread === null ? null : Math.round(bedSpread),

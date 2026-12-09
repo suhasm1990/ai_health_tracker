@@ -4,7 +4,7 @@ import { AlarmClock, BedDouble, Repeat } from "lucide-react";
 import { useMemo } from "react";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { Ring } from "@/components/ui/Ring";
-import { GOALS } from "@/lib/constants";
+import { usePreferences } from "@/lib/preferences";
 import { humanMinutes } from "@/lib/coach/dayPlan";
 import { sleepHabits } from "@/lib/sleepHabits";
 import type { DailyMetricSummary } from "@/lib/types";
@@ -15,10 +15,11 @@ const consistencyWord = (s: number) => (s >= 85 ? "Very regular" : s >= 70 ? "Fa
 
 /** Bed and wake regularity plus a week of sleep debt. */
 export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] }) {
-  const habits = useMemo(() => sleepHabits(history), [history]);
+  const [{ sleepGoalMinutes: goal }] = usePreferences();
+  const habits = useMemo(() => sleepHabits(history, goal), [history, goal]);
   const locale = useLocale();
-  const maxMinutes = Math.max(GOALS.sleepMinutes + 60, ...habits.nights.map((n) => n.minutes));
-  const goalPct = (GOALS.sleepMinutes / maxMinutes) * 100;
+  const maxMinutes = Math.max(goal + 60, ...habits.nights.map((n) => n.minutes));
+  const goalPct = (goal / maxMinutes) * 100;
 
   return (
     <Panel>

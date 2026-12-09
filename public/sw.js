@@ -4,6 +4,7 @@
  * - Health APIs (GET): network first; offline, the last response, marked with
  *   an "X-From-Offline-Cache" header so the dashboard can say the data is not live.
  * - Built assets (/_next/static, icons): cache first (they are content-hashed).
+ * - Push: shows morning and bedtime reminders the user turned on in Settings.
  * Everything is per device. Signing out or deleting data clears these caches.
  */
 const VERSION = "v1";
@@ -11,7 +12,7 @@ const PAGES = `aht-pages-${VERSION}`;
 const DATA = `aht-data-${VERSION}`;
 const STATIC = `aht-static-${VERSION}`;
 const SHELL = ["/", "/manifest.json", "/icon.svg", "/icon-192.png"];
-const DATA_PATHS = ["/api/health/metrics", "/api/health/devices", "/api/goals", "/api/journal", "/api/auth/status"];
+const DATA_PATHS = ["/api/health/metrics", "/api/health/devices", "/api/goals", "/api/journal", "/api/manual", "/api/auth/status"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -74,4 +75,34 @@ self.addEventListener("fetch", (event) => {
   } else if (url.pathname.startsWith("/_next/static/") || /\.(png|svg|ico|woff2?)$/.test(url.pathname)) {
     event.respondWith(cacheFirst(request));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    msg = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(msg.title || "AI Health Tracker", {
+      body: msg.body || "",
+      tag: msg.tag,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url: msg.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => w.url.startsWith(self.location.origin));
+      if (open) return open.navigate(target).then((w) => (w || open).focus());
+      return self.clients.openWindow(target);
+    })
+  );
 });

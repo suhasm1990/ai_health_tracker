@@ -4,6 +4,9 @@ import { AlertTriangle, CheckCircle2, CloudOff, Flame, Footprints, Heart, Scale,
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import { JournalCard, MemoryCard } from "@/components/coach/JournalCard";
+import { ManualLogCard } from "@/components/manual/ManualLogCard";
+import { latestManualWeight, useManualEntries } from "@/hooks/useManualEntries";
+import type { ManualEntry } from "@/lib/manual/types";
 import { TodayPlan } from "@/components/coach/TodayPlan";
 import { SleepHabitsPanel } from "@/components/health/SleepHabitsPanel";
 import { VitalsPanel } from "@/components/health/VitalsPanel";
@@ -32,7 +35,7 @@ import { useJournal } from "@/hooks/useJournal";
 import { useDayPlan } from "@/hooks/useDayPlan";
 import { useSkipToday } from "@/hooks/useSkipToday";
 import { useTab } from "@/hooks/useTab";
-import { distanceIn, heightIn, usePreferences, weightIn, type Preferences } from "@/lib/preferences";
+import { distanceIn, heightIn, useAccountPreferences, usePreferences, weightIn, type Preferences } from "@/lib/preferences";
 import type { DailyMetricSummary, DataFreshness, HealthMetricsPayload } from "@/lib/types";
 import { formatShortDate, shiftIso, withUnit } from "@/lib/utils";
 
@@ -47,13 +50,13 @@ interface DashboardProps {
   initialNotice: Notice | null;
 }
 
-/** The step goal is a per-browser preference (Settings); apply it to every day so rings, charts and the plan agree. */
+/** The step goal is a user setting (Settings); apply it to every day so rings, charts and the plan agree. */
 function withStepGoal(m: HealthMetricsPayload, stepsGoal: number): HealthMetricsPayload {
   if (m.today.stepsGoal === stepsGoal) return m;
   return { ...m, today: { ...m.today, stepsGoal }, history7Days: m.history7Days.map((d) => ({ ...d, stepsGoal })), history: m.history?.map((d) => ({ ...d, stepsGoal })) };
 }
 
-const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: Preferences["units"]): MetricCardProps[] => [
+const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: Preferences["units"], manualWeight: ManualEntry | null): MetricCardProps[] => [
   {
     title: "Daily Steps",
     value: t.steps,
@@ -118,11 +121,12 @@ const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: 
   },
   {
     title: "Body Weight",
-    value: t.weightKg ? weightIn(t.weightKg, units).value : "—",
+    // A device weight always wins; a typed-in one fills the gap and says so.
+    value: t.weightKg ? weightIn(t.weightKg, units).value : manualWeight ? weightIn(manualWeight.value, units).value : "—",
     unit: weightIn(0, units).unit,
     icon: Scale,
     accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-    subtitle: "From your Google Health profile",
+    subtitle: t.weightKg || !manualWeight ? "From your Google Health profile" : `Logged by you on ${formatShortDate(manualWeight.date)}`,
     badge: { text: t.bmi && t.bmi >= 18.5 && t.bmi <= 24.9 ? "Normal BMI" : "Recorded Trend", type: "neutral" },
     footerItems: [
       { label: "Height", value: t.heightMeters ? heightIn(t.heightMeters, units) : "—" },
@@ -186,6 +190,7 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
     notice: initialNotice,
   });
   const [prefs] = usePreferences();
+  useAccountPreferences(authStatus.isAuthenticated && !authStatus.isDemo);
   const metrics = useMemo(() => withStepGoal(loaded, prefs.stepsGoal), [loaded, prefs.stepsGoal]);
   const [apiTesterOpen, setApiTesterOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -194,10 +199,12 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
   const scope = `${authStatus.isDemo}:${authStatus.user?.email ?? ""}`;
   const goals = useGoals(scope);
   const journal = useJournal(scope);
+  const manual = useManualEntries(scope);
   const ask = (text: string) => chat.current?.ask(text);
   const refresh = (message?: string) => {
     void goals.refresh();
     void journal.refresh();
+    void manual.refresh();
     return refreshAll(message);
   };
 
@@ -272,6 +279,7 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
               <JournalCard data={journal.data} error={journal.error} onToggle={journal.toggle} />
               <MemoryCard memories={journal.data?.memories ?? []} persistent={journal.data?.persistent ?? false} onForget={journal.forget} onTell={() => chat.current?.draft("Remember that ")} />
             </div>
+            <ManualLogCard data={manual.data} error={manual.error} onAdd={manual.add} onRemove={manual.remove} />
             <DailyBriefing today={today} history7Days={history7Days} baseline={baseline} userName={userName} onOpenChatWithPrompt={ask} />
           </div>
         )}
@@ -296,7 +304,7 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
             <DeviceList devices={devices} onSync={() => refresh("Devices synced and metrics refreshed.")} isSyncing={isRefreshing} isDemo={authStatus.isDemo} onTryDemo={toggleDemo} />
             <VitalsPanel today={today} history={history7Days} baseline={baseline} onAsk={ask} />
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-              {metricCards(today, readingsFrom, prefs.units).map((card) => (
+              {metricCards(today, readingsFrom, prefs.units, latestManualWeight(manual.data?.entries)).map((card) => (
                 <MetricCard key={card.title} {...card} isLoading={isInitialLoading} />
               ))}
             </div>

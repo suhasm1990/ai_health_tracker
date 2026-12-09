@@ -6,7 +6,10 @@ import { useState, type ReactNode } from "react";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { clearOfflineData } from "@/components/ServiceWorker";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { CHAT_TTL_DAYS, STEP_GOAL_RANGE, usePreferences } from "@/lib/preferences";
+import { RemindersPanel } from "@/components/settings/RemindersPanel";
+import { CHAT_TTL_DAYS, SLEEP_GOAL_RANGE, STEP_GOAL_RANGE, useAccountPreferences, usePreferences, type SyncStatus } from "@/lib/preferences";
+import { targetBedtime } from "@/lib/settings/types";
+import { clock12 } from "@/lib/push/messages";
 import type { AuthStatus } from "@/lib/types";
 
 export interface OwnerView {
@@ -36,6 +39,16 @@ const STATUS_TEXT: Record<OwnerView["healthStatus"], string> = {
   limited: "Limited data to compare",
   unknown: "Not assessed yet",
 };
+
+const SYNC_TEXT: Record<SyncStatus, string> = {
+  device: "Saved in this browser",
+  account: "Saved to your account",
+  saving: "Saving…",
+  error: "Couldn't save to your account; kept in this browser",
+};
+
+const SLEEP_OPTIONS = Array.from({ length: (SLEEP_GOAL_RANGE.max - SLEEP_GOAL_RANGE.min) / 30 + 1 }, (_, i) => SLEEP_GOAL_RANGE.min + i * 30);
+const hoursLabel = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h 30m` : `${m / 60}h`);
 
 const BTN = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors";
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never");
@@ -92,7 +105,7 @@ function DeleteData({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="space-y-3 rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
       <p className="text-sm text-slate-700 dark:text-slate-200">
-        This permanently deletes your stored health history, workouts, goals, journal, saved coach facts and sign-in token, revokes this
+        This permanently deletes your stored health history, workouts, entries you logged, goals, journal, settings, reminders, saved coach facts and sign-in token, revokes this
         app&apos;s access to your Google account, and signs you out. It can&apos;t be undone. Your data in Google Health is not touched.
       </p>
       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300" htmlFor="confirm-delete">
@@ -120,6 +133,7 @@ function DeleteData({ signedIn }: { signedIn: boolean }) {
 /** Goals, units, chat history, export/delete, and what the app owner can see about you. */
 export function SettingsView({ authStatus, signedIn, hasDatabase, owner }: SettingsViewProps) {
   const [prefs, setPrefs] = usePreferences();
+  const sync = useAccountPreferences(signedIn);
   const [stepsDraft, setStepsDraft] = useState<string | null>(null);
   const canExport = signedIn && hasDatabase;
 
@@ -137,7 +151,7 @@ export function SettingsView({ authStatus, signedIn, hasDatabase, owner }: Setti
       </header>
 
       <Panel>
-        <PanelHeader icon={Target} iconClass="bg-emerald-500/10 text-emerald-600 border-emerald-500/20" title="Goals and units" subtitle="Saved in this browser" />
+        <PanelHeader icon={Target} iconClass="bg-emerald-500/10 text-emerald-600 border-emerald-500/20" title="Goals and units" subtitle={SYNC_TEXT[sync]} />
         <Row label="Daily step goal" hint={`Used for the step ring, charts and today's checklist (${STEP_GOAL_RANGE.min.toLocaleString()}–${STEP_GOAL_RANGE.max.toLocaleString()}).`}>
           <input
             type="number"
@@ -152,6 +166,29 @@ export function SettingsView({ authStatus, signedIn, hasDatabase, owner }: Setti
               if (stepsDraft !== null && Number(stepsDraft) > 0) setPrefs({ stepsGoal: Number(stepsDraft) });
               setStepsDraft(null);
             }}
+            className="w-32 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+          />
+        </Row>
+        <Row label="Sleep goal" hint="Used for the sleep ring, sleep charts and your target bedtime.">
+          <select
+            aria-label="Sleep goal"
+            value={prefs.sleepGoalMinutes}
+            onChange={(e) => setPrefs({ sleepGoalMinutes: Number(e.target.value) })}
+            className="w-32 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+          >
+            {SLEEP_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {hoursLabel(m)}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label="Usual wake time" hint={`With your sleep goal, that means lights out by ${clock12(targetBedtime(prefs))}.`}>
+          <input
+            type="time"
+            aria-label="Usual wake time"
+            value={prefs.wakeTime}
+            onChange={(e) => e.target.value && setPrefs({ wakeTime: e.target.value })}
             className="w-32 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
           />
         </Row>
@@ -180,9 +217,13 @@ export function SettingsView({ authStatus, signedIn, hasDatabase, owner }: Setti
         </Row>
         <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">
           <Ruler className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
-          These settings live in this browser, so the coach&apos;s own answers still use a 10,000-step goal and metric units unless you tell it otherwise.
+          {signedIn
+            ? "These follow your Google account to any device you sign in on. The coach still assumes a 10,000-step goal and metric units unless you tell it otherwise."
+            : "In demo mode these live in this browser only. The coach still assumes a 10,000-step goal and metric units unless you tell it otherwise."}
         </p>
       </Panel>
+
+      <RemindersPanel signedIn={signedIn} />
 
       <Panel>
         <PanelHeader icon={MessageSquare} iconClass="bg-teal-500/10 text-teal-600 border-teal-500/20" title="Coach history" subtitle="Stored on this device only" />
@@ -235,7 +276,7 @@ export function SettingsView({ authStatus, signedIn, hasDatabase, owner }: Setti
 
       <Panel>
         <PanelHeader icon={Lock} iconClass="bg-rose-500/10 text-rose-600 border-rose-500/20" title="Your data" subtitle="Export or delete everything stored about you" />
-        <Row label="Download a copy" hint="Everything stored: daily summaries, workouts, goals, journal, saved coach facts and data sources.">
+        <Row label="Download a copy" hint="Everything stored: daily summaries, workouts, entries you logged, goals, journal, settings, saved coach facts and data sources.">
           {canExport ? (
             <div className="flex gap-2">
               <a href="/api/account/export" className={`${BTN} bg-emerald-600 hover:bg-emerald-500 text-white`}>

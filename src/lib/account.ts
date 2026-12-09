@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { AuthState } from "./auth";
 import { invalidateCache } from "./cache";
-import { coachMemories, dailyMetrics, dataSources, goals, journalEntries, liveSnapshots, users, workouts, type Db } from "./db";
+import { coachMemories, dailyMetrics, dataSources, goals, journalEntries, liveSnapshots, manualEntries, userSettings, users, workouts, type Db } from "./db";
 import { decryptString } from "./session";
 
 const REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
@@ -12,7 +12,7 @@ export async function exportUserData(db: Db, userId: string) {
     .select({ id: users.id, email: users.email, displayName: users.displayName, timeZone: users.timeZone, createdAt: users.createdAt, lastSyncedAt: users.lastSyncedAt })
     .from(users)
     .where(eq(users.id, userId));
-  const [days, sessions, goalRows, memories, journal, sources] = await Promise.all([
+  const [days, sessions, goalRows, memories, journal, sources, manual, settings] = await Promise.all([
     db.select({ date: dailyMetrics.date, data: dailyMetrics.data, readinessScore: dailyMetrics.readinessScore }).from(dailyMetrics).where(eq(dailyMetrics.userId, userId)).orderBy(asc(dailyMetrics.date)),
     db.select({ id: workouts.id, date: workouts.date, data: workouts.data }).from(workouts).where(eq(workouts.userId, userId)).orderBy(asc(workouts.date)),
     db.select({ id: goals.id, status: goals.status, data: goals.data, createdAt: goals.createdAt }).from(goals).where(eq(goals.userId, userId)).orderBy(asc(goals.createdAt)),
@@ -22,6 +22,13 @@ export async function exportUserData(db: Db, userId: string) {
       .select({ name: dataSources.name, via: dataSources.via, kind: dataSources.kind, metrics: dataSources.metrics, firstSeenAt: dataSources.firstSeenAt, lastDataAt: dataSources.lastDataAt })
       .from(dataSources)
       .where(eq(dataSources.userId, userId)),
+    db
+      .select({ date: manualEntries.date, kind: manualEntries.kind, value: manualEntries.value, data: manualEntries.data, createdAt: manualEntries.createdAt })
+      .from(manualEntries)
+      .where(eq(manualEntries.userId, userId))
+      .orderBy(asc(manualEntries.date))
+      .catch(() => []),
+    db.select({ data: userSettings.data }).from(userSettings).where(eq(userSettings.userId, userId)).catch(() => []),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -32,6 +39,9 @@ export async function exportUserData(db: Db, userId: string) {
     coachMemories: memories,
     journal,
     dataSources: sources,
+    /** Entries the user typed in; weight in kg, workout minutes, water in ml, mood 1-5. */
+    manualEntries: manual.map((m) => ({ date: m.date, kind: m.kind, value: m.value, ...m.data, createdAt: m.createdAt })),
+    settings: settings[0]?.data ?? null,
   };
 }
 

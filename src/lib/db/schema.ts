@@ -1,5 +1,7 @@
 import { date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp } from "drizzle-orm/pg-core";
 import type { Goal } from "../goals/types";
+import type { ManualEntryData } from "../manual/types";
+import type { ReminderState, Settings } from "../settings/types";
 import type { SyncErrorKind } from "../syncErrors";
 import type { DailyMetricSummary, HealthMetricsPayload, WorkoutSession } from "../types";
 
@@ -140,6 +142,47 @@ export const dataSources = pgTable(
     updatedAt: tstz("updated_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })]
+);
+
+/** Per-account settings (goals, units, wake time, reminders), so they follow the user across devices. */
+export const userSettings = pgTable("user_settings", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<Settings>().notNull(),
+  /** Which reminders went out on which local date, so an hourly job never sends one twice. */
+  reminderState: jsonb("reminder_state").$type<ReminderState>().notNull().default({}),
+  updatedAt: tstz("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * Readings the user typed in (weight, a workout the watch missed, water, mood). Kept apart from
+ * device data so a manual value is always labelled as manual and never passes for a device reading.
+ */
+export const manualEntries = pgTable(
+  "manual_entries",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    kind: text("kind").notNull(),
+    /** Weight in kg, workout minutes, water in ml, mood 1-5. */
+    value: real("value").notNull(),
+    data: jsonb("data").$type<ManualEntryData>().notNull().default({}),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("manual_entries_user_date_idx").on(t.userId, t.date)]
+);
+
+/** A browser that agreed to receive reminders for this user. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)]
 );
 
 export type UserRow = typeof users.$inferSelect;

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import type { AuthState } from "../auth";
 import { coachMemories, getDb, journalEntries } from "../db";
+import { isMissingTable } from "../db/errors";
 import { ensureUser } from "../history";
 import type { CoachMemory, HabitKey, JournalEntry, MemoryCategory } from "../journal/habits";
 import { lastDays, shiftIso, todayIso } from "../utils";
@@ -85,10 +86,6 @@ function memoryStore(key: string, isDemo: boolean, timeZone?: string): CoachStor
   };
 }
 
-const isMissingTable = (err: unknown): boolean => {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === "42P01" || e?.cause?.code === "42P01";
-};
 let warnedMissingTable = false;
 
 /** Postgres for connected accounts; otherwise in memory, like goals. */

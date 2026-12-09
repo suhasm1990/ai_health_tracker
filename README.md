@@ -25,7 +25,8 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
 | `SESSION_SECRET` | Production | Encrypts the session cookie (`openssl rand -hex 32`) |
 | `GOOGLE_HEALTH_API_VERSION` | No | Defaults to `v4` |
 | `DATABASE_URL` | No | Postgres connection string. Enables history, baselines, and nightly sync. Without it only the live 7-day window is used |
-| `CRON_SECRET` | With `DATABASE_URL` on Vercel | Protects `/api/cron/sync`; Vercel Cron sends it as a Bearer token |
+| `CRON_SECRET` | With `DATABASE_URL` on Vercel | Protects `/api/cron/sync` and `/api/cron/reminders`; Vercel Cron sends it as a Bearer token |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | For reminders | Web Push keys from `npx web-push generate-vapid-keys`; `VAPID_SUBJECT` (mailto: or https:) is optional |
 | `ADMIN_EMAILS` | No | Comma-separated Google account emails allowed to open `/admin` |
 | `NVIDIA_API_KEY` **or** `GEMINI_API_KEY` **or** `OPENAI_API_KEY` | No | Enables the AI coach. Without a key an offline advisor answers from the same data |
 
@@ -45,6 +46,7 @@ Set `DATABASE_URL` (Neon, Supabase, or local Postgres), and the build applies mi
 - **Stored:** daily summaries, workouts, goals and training plans, and the refresh token (AES-256-GCM encrypted) used for nightly sync.
 - **Backfill:** the last 30 days are imported after you connect.
 - **Nightly sync:** Vercel Cron calls `/api/cron/sync` (requires `CRON_SECRET`).
+- **Reminders:** Vercel Cron calls `/api/cron/reminders` every hour (24 daily entries in `vercel.json`, so it also deploys on the Hobby plan, where a run can land anywhere in its hour). It sends each user's morning briefing and bedtime nudge once per local day.
 - **Baselines:** personal 30-day averages computed from stored history.
 
 Other scripts: `npm run db:generate` (new migration after schema edits), `npm run db:studio`.
@@ -61,7 +63,9 @@ Other scripts: `npm run db:generate` (new migration after schema edits), `npm ru
 - **Charts**: hourly steps and heart rate, 7-day trends, sleep stages with a clinical sleep quality index.
 - **Goals and training programs** set in chat: "train me for a half marathon on April 12" builds a week-by-week plan (base, build, peak, taper) with paces from your goal time; "300k steps in November" or "run 50 miles this month" tracks a total. Progress, a daily nudge and badges update from the wearable; plans can be changed, re-levelled or stopped by asking.
 - **Habit streaks**, device list with battery and sync status, shareable snapshot card, installable PWA, light/dark theme.
-- **Settings and privacy**: step goal, units, chat-history saving, a view of exactly what the app owner can see about you, and self-serve export (JSON/CSV) and delete.
+- **Settings and privacy**: step and sleep goals, wake time, units and chat-history saving (kept on your account when signed in, in the browser otherwise), a view of exactly what the app owner can see about you, and self-serve export (JSON/CSV) and delete.
+- **Reminders**: an optional morning briefing at your wake time and a bedtime nudge before the lights-out time that meets your sleep goal, as notifications on the devices you choose (on iPhone, after adding the app to the Home Screen).
+- **Log it yourself**: weight, a workout the watch missed, water and mood, from the Today tab or by telling the coach. Entries are labelled as logged by you and never added to device totals, streaks or plan progress.
 - **Offline**: installed as an app, the last loaded dashboard opens without a connection.
 - **API Explorer** (admins in `ADMIN_EMAILS` only) for sending requests to Google Health endpoints and inspecting raw JSON.
 
