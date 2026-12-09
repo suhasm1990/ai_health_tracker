@@ -1,12 +1,15 @@
 "use client";
 
-import { Calendar, Clock, Moon, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { Clock, Moon, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartEmpty, ChartLegend, TooltipBox, TooltipRow, type TooltipContent } from "@/components/ui/ChartTooltip";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { ViewToggle } from "@/components/ui/ViewToggle";
+import { TREND_DAYS, tickInterval, trendDays, trendOptions, type TrendView } from "@/components/ui/trendRange";
+import { useLocale } from "@/hooks/useLocale";
+import { displayClock } from "@/lib/locale";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { GOALS, SLEEP_STAGE_COLORS } from "@/lib/constants";
 import type { DailyMetricSummary, SleepStage } from "@/lib/types";
@@ -15,13 +18,11 @@ import { formatDuration, meanOf, restorativeMinutes, stageMinutes } from "@/lib/
 interface SleepTimelineProps {
   today: DailyMetricSummary;
   history: DailyMetricSummary[];
+  /** Up to 90 days, for the 30/90-day views. */
+  longHistory?: DailyMetricSummary[];
 }
 
-type View = "today" | "weekly";
-const VIEWS = [
-  { value: "today" as const, label: "Last Night", icon: Clock },
-  { value: "weekly" as const, label: "7-Day Trend", icon: Calendar },
-];
+type View = "today" | TrendView;
 const STAGES: SleepStage[] = ["Deep", "REM", "Light", "Awake"];
 const STAGE_TEXT: Record<SleepStage, string> = { Deep: "text-blue-500", REM: "text-purple-500", Light: "text-sky-400", Awake: "text-amber-400" };
 const STAGE_SWATCH: Record<SleepStage, string> = { Deep: "bg-blue-500", REM: "bg-purple-500", Light: "bg-sky-400", Awake: "bg-amber-400" };
@@ -50,9 +51,11 @@ interface WeeklyPoint {
 }
 
 function WeeklyTooltip({ active, payload, label }: TooltipContent<WeeklyPoint>) {
+  const locale = useLocale();
   if (!active || !payload?.length) return null;
   const { day, ...point } = payload[0].payload;
   const rating = scoreRating(day.sleepScore);
+
   return (
     <TooltipBox className="min-w-[170px] space-y-2">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
@@ -62,7 +65,7 @@ function WeeklyTooltip({ active, payload, label }: TooltipContent<WeeklyPoint>) 
       <div className="space-y-1">
         <TooltipRow label="Total Sleep" value={formatDuration(day.sleepDurationMinutes)} />
         {day.sleepStartTime && day.sleepEndTime && (
-          <TooltipRow label="Schedule" value={`${day.sleepStartTime} – ${day.sleepEndTime}`} valueClass="font-semibold text-indigo-600 dark:text-indigo-400 font-mono text-[11px]" />
+          <TooltipRow label="Schedule" value={`${displayClock(day.sleepStartTime, locale)} – ${displayClock(day.sleepEndTime, locale)}`} valueClass="font-semibold text-indigo-600 dark:text-indigo-400 font-mono text-[11px]" />
         )}
         {day.sleepEfficiency ? <TooltipRow label="Efficiency" value={`${day.sleepEfficiency}%`} valueClass="font-semibold text-emerald-600 dark:text-emerald-400" /> : null}
         {STAGES.filter((s) => s !== "Awake" || point.Awake > 0).map((s) => (
@@ -74,9 +77,13 @@ function WeeklyTooltip({ active, payload, label }: TooltipContent<WeeklyPoint>) 
   );
 }
 
-export function SleepTimeline({ today, history }: SleepTimelineProps) {
+export function SleepTimeline({ today, history: history7Days, longHistory }: SleepTimelineProps) {
   const [view, setView] = useState<View>("today");
   const theme = useChartTheme();
+  const locale = useLocale();
+  const views = [{ value: "today" as View, label: "Last night", icon: Clock }, ...trendOptions(longHistory)];
+  const days = view === "today" ? 7 : TREND_DAYS[view];
+  const history = trendDays(view === "today" ? "7d" : view, history7Days, longHistory, locale);
 
   const duration = today.sleepDurationMinutes;
   const rating = scoreRating(today.sleepScore);
@@ -100,13 +107,13 @@ export function SleepTimeline({ today, history }: SleepTimelineProps) {
     Awake: hours(stageMinutes(day.sleepStages, "Awake")),
   }));
 
-  const active = view === "today" ? { score: `Score: ${today.sleepScore}`, rating } : { score: `7D Avg Score: ${weeklyAvgScore}`, rating: weeklyRating };
+  const active = view === "today" ? { score: `Score: ${today.sleepScore}`, rating } : { score: `${days}-day avg score: ${weeklyAvgScore}`, rating: weeklyRating };
   const tileIcon = { size: "lg" as const };
 
   return (
     <Panel>
-      <PanelHeader icon={Moon} iconClass="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" title="Sleep & Recovery" subtitle={view === "today" ? "Sleep stages & architecture analysis" : "7-Day sleep duration, score & restorative recovery"}>
-        <ViewToggle value={view} options={VIEWS} onChange={setView} activeClass="bg-indigo-600" />
+      <PanelHeader icon={Moon} iconClass="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" title="Sleep & Recovery" subtitle={view === "today" ? "Sleep stages & architecture analysis" : `${days}-day sleep duration, score and restorative sleep`}>
+        <ViewToggle value={view} options={views} onChange={setView} activeClass="bg-indigo-600" label="Sleep chart range" />
         <div className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${active.rating.color}`}>
           <Sparkles className="w-3.5 h-3.5" />
           <span>
@@ -118,16 +125,16 @@ export function SleepTimeline({ today, history }: SleepTimelineProps) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3 sm:mb-4 text-xs">
         {view === "today" ? (
           <>
-            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${today.sleepStartTime} – ${today.sleepEndTime}` : `Target: ${formatDuration(GOALS.sleepMinutes)}`} />
+            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${displayClock(today.sleepStartTime, locale)} – ${displayClock(today.sleepEndTime, locale)}` : `Target: ${formatDuration(GOALS.sleepMinutes)}`} />
             <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label="Sleep Score" valueClass="text-indigo-600 dark:text-indigo-400" value={<>{today.sleepScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${rating.label} Quality`} />
-            <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label="Clinical Efficiency" valueClass="text-emerald-600 dark:text-emerald-400" value={today.sleepEfficiency ? `${today.sleepEfficiency}%` : "—"} sub="Time asleep vs in bed" />
+            <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label="Efficiency" valueClass="text-emerald-600 dark:text-emerald-400" value={today.sleepEfficiency ? `${today.sleepEfficiency}%` : "—"} sub="Time asleep vs in bed" />
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Deep + REM Restorative" valueClass="text-purple-600 dark:text-purple-400" value={`${restorativePct}%`} sub={`${formatDuration(restorative)} restorative`} />
           </>
         ) : (
           <>
-            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="7-Day Daily Avg Sleep" value={formatDuration(weeklyAvgDuration)} sub="Across logged nights" />
-            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label="7-Day Avg Sleep Score" valueClass="text-indigo-600 dark:text-indigo-400" value={<>{weeklyAvgScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${weeklyRating.label} Quality`} />
-            <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label="7-Day Clinical Efficiency" valueClass="text-emerald-600 dark:text-emerald-400" value={weeklyEfficiency ? `${weeklyEfficiency}%` : "—"} sub="Average sleep consistency" />
+            <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label={`${days}-Day Daily Avg Sleep`} value={formatDuration(weeklyAvgDuration)} sub="Across logged nights" />
+            <StatTile {...tileIcon} icon={Sparkles} iconClass="text-indigo-500 dark:text-indigo-400" label={`${days}-Day Avg Sleep Score`} valueClass="text-indigo-600 dark:text-indigo-400" value={<>{weeklyAvgScore} <span className="text-xs font-normal text-slate-400">/ 100</span></>} sub={`${weeklyRating.label} Quality`} />
+            <StatTile {...tileIcon} icon={ShieldCheck} iconClass="text-emerald-500 dark:text-emerald-400" label={`${days}-Day Efficiency`} valueClass="text-emerald-600 dark:text-emerald-400" value={weeklyEfficiency ? `${weeklyEfficiency}%` : "—"} sub="Average sleep consistency" />
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Restorative Deep + REM" valueClass="text-purple-600 dark:text-purple-400" value={`${weeklyRestorativePct}% Avg`} sub="Deep & REM sleep proportion" />
           </>
         )}
@@ -174,12 +181,12 @@ export function SleepTimeline({ today, history }: SleepTimelineProps) {
         <div>
           <div className="h-52 sm:h-64 w-full mb-3">
             {nights.length === 0 ? (
-              <ChartEmpty message="No sleep sessions recorded in the last 7 days." />
+              <ChartEmpty message={`No sleep sessions recorded in the last ${days} days.`} />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={weeklyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
-                  <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} />
+                  <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} interval={tickInterval(view)} />
                   <YAxis stroke={theme.axis} fontSize={11} tickLine={false} domain={[0, 9]} tickFormatter={(v) => `${v}h`} />
                   <YAxis yAxisId="score" orientation="right" stroke="#EC4899" fontSize={11} tickLine={false} domain={[50, 100]} tickFormatter={(v) => `${v}pt`} />
                   <Tooltip content={<WeeklyTooltip />} />
@@ -187,7 +194,7 @@ export function SleepTimeline({ today, history }: SleepTimelineProps) {
                   {STAGES.map((s, i) => (
                     <Bar key={s} dataKey={s} stackId="sleep" fill={SLEEP_STAGE_COLORS[s]} name={s} radius={i === STAGES.length - 1 ? [4, 4, 0, 0] : undefined} />
                   ))}
-                  <Line yAxisId="score" type="monotone" dataKey="day.sleepScore" stroke="#EC4899" strokeWidth={2.5} dot={{ r: 4, fill: "#EC4899" }} name="Sleep Score" />
+                  <Line yAxisId="score" type="monotone" dataKey="day.sleepScore" stroke="#EC4899" strokeWidth={2.5} dot={days > 7 ? false : { r: 4, fill: "#EC4899" }} name="Sleep Score" />
                 </ComposedChart>
               </ResponsiveContainer>
             )}

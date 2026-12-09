@@ -1,5 +1,6 @@
 import type { NextResponse } from "next/server";
 import { getSession, updateSession, cookieOptions, type UserSession } from "./session";
+import { isAdmin } from "./admin";
 import { cached } from "./cache";
 import { listFreeModels, PROVIDER_LABELS, resolveLlmConfig, selectedModelId } from "./llm/config";
 import { API_VERSION } from "./health/client";
@@ -15,7 +16,6 @@ export const OAUTH_SCOPES = [
   "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
   "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly",
   "https://www.googleapis.com/auth/googlehealth.sleep.readonly",
-  "https://www.googleapis.com/auth/googlehealth.nutrition.readonly",
   "https://www.googleapis.com/auth/googlehealth.settings.readonly",
 ];
 
@@ -177,6 +177,7 @@ export async function buildAuthStatus({ state: auth, force = false }: { state?: 
     user: (await getUserProfile(state, force)) ?? undefined,
     scopesGranted: state.isAuthenticated ? state.session?.scopes ?? [] : [],
     apiVersion: API_VERSION,
+    isAdmin: state.isAuthenticated && isAdmin(state.session),
     llm: {
       provider: PROVIDER_LABELS[llm.provider] ?? llm.provider,
       model: llm.model,

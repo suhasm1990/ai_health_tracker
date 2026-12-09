@@ -74,7 +74,7 @@ export async function saveDays(db: Db, userId: string, days: DailyMetricSummary[
       heartRateVariability: d.heartRateVariability,
       sleepMinutes: d.sleepDurationMinutes,
       sleepScore: d.sleepScore,
-      readinessScore: readiness?.score ?? null,
+      readinessScore: readiness?.sufficient ? readiness.score : null,
       data: d,
       updatedAt: new Date(),
     };
@@ -208,6 +208,13 @@ export async function readStoredHistory(state: AuthState, today: string): Promis
   }
 }
 
+/** Stored days with the live window laid over them (live wins for the same date), oldest first. */
+export function longHistory(stored: DailyMetricSummary[], live: DailyMetricSummary[]): DailyMetricSummary[] {
+  const byDate = new Map(stored.map((d) => [d.date, d]));
+  for (const d of live) byDate.set(d.date, d);
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /**
  * Completes a freshly fetched payload: swaps in the 30-day baseline once enough days
  * are stored, and after the response saves the days that came from Google, the
@@ -231,6 +238,7 @@ export function finishLiveLoad(
     ...payload,
     ...(baseline.days >= MIN_STORED_BASELINE_DAYS && { baseline }),
     signals: wellnessSignals(signalDays, today),
+    history: longHistory(days, payload.history7Days),
   };
 
   try {

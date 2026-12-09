@@ -4,6 +4,7 @@ import { BarChart3, Dumbbell, Footprints, PartyPopper, PersonStanding, Plus, Tar
 import { useEffect, useMemo, useState } from "react";
 import { ActivityCard } from "@/components/goals/ActivityCard";
 import { BadgeMedal, sortBadges } from "@/components/goals/BadgeMedal";
+import { GoalForm } from "@/components/goals/GoalForm";
 import { ProgramCard } from "@/components/goals/ProgramCard";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import type { Badge, GoalSuggestion, GoalsPayload } from "@/lib/goals/types";
@@ -66,9 +67,12 @@ interface GoalsPanelProps {
   onAsk: (text: string) => void;
   onOpenChat: () => void;
   onRemove: (id: string) => void;
+  /** Reloads goals after the form saves one. */
+  onCreated: () => void;
 }
 
-export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove }: GoalsPanelProps) {
+export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove, onCreated }: GoalsPanelProps) {
+  const [formOpen, setFormOpen] = useState(false);
   const goals = useMemo(() => data?.goals ?? [], [data]);
   const earned = useMemo(() => sortBadges(goals.flatMap((g) => g.badges).filter((b) => b.earned)), [goals]);
   const total = goals.reduce((sum, g) => sum + g.badges.length, 0);
@@ -93,7 +97,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove }: GoalsPa
         icon={Target}
         iconClass="bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
         title="Goals & Training"
-        subtitle={goals.length ? "Tracked automatically from your wearable" : "Set a goal in chat and it is tracked here automatically"}
+        subtitle={goals.length ? "Tracked automatically from your wearable" : "Set a goal and it is tracked here automatically"}
       >
         {earned.length > 0 && (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
@@ -101,7 +105,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove }: GoalsPa
             {earned.length}/{total} badges
           </span>
         )}
-        <button onClick={onOpenChat} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-colors">
+        <button onClick={() => setFormOpen(true)} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-colors">
           <Plus className="w-3.5 h-3.5" />
           New goal
         </button>
@@ -130,7 +134,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove }: GoalsPa
             <Dumbbell className="w-6 h-6" />
           </div>
           <h4 className="mt-3 text-sm font-bold text-slate-900 dark:text-white">What do you want to work toward?</h4>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">Train for a race, or set a walking, running or step goal. Tell the coach in your own words; it builds the plan, tracks it from your watch and awards badges along the way.</p>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">Train for a race, or set a walking, running or step goal. Fill in a quick form or tell the coach in your own words; either way the plan is tracked from your watch, with badges along the way.</p>
           <div className="mt-4 flex justify-center">
             <SuggestionChips suggestions={data.suggestions} onAsk={onAsk} />
           </div>
@@ -141,6 +145,8 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove }: GoalsPa
           {activities.map((view) => view.kind === "activity" && <ActivityCard key={view.goal.id} view={view} today={data.today} newBadgeIds={freshIds} onAsk={onAsk} onRemove={() => onRemove(view.goal.id)} />)}
         </div>
       )}
+
+      {formOpen && <GoalForm onClose={() => setFormOpen(false)} onCreated={onCreated} onOpenChat={onOpenChat} />}
 
       {!data.persistent && goals.length > 0 && <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">These goals are kept for this session only. Connect your Google account (with a database configured) to keep them.</p>}
     </Panel>

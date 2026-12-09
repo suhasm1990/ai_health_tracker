@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronRight, Coffee, Heart, Moon, RefreshCw, Sparkles, Sun, Sunset, Zap, type LucideIcon } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { ChevronDown, ChevronRight, Coffee, Heart, Moon, NotebookText, Sparkles, Sun, Sunset, Zap, type LucideIcon } from "lucide-react";
+import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import { renderInline } from "@/lib/markdown";
 import type { DailyMetricSummary, PersonalBaseline } from "@/lib/types";
 import { baselineLabel } from "@/lib/baseline";
@@ -18,10 +18,10 @@ interface DailyBriefingProps {
 type Period = "morning" | "afternoon" | "evening" | "night";
 
 const PERIODS: { until: number; period: Period; word: string; icon: LucideIcon; label: string }[] = [
-  { until: 12, period: "morning", word: "morning", icon: Coffee, label: "Morning Edition" },
-  { until: 17, period: "afternoon", word: "afternoon", icon: Sun, label: "Afternoon Edition" },
-  { until: 22, period: "evening", word: "evening", icon: Sunset, label: "Evening Edition" },
-  { until: 24, period: "night", word: "evening", icon: Moon, label: "Late Night Edition" },
+  { until: 12, period: "morning", word: "morning", icon: Coffee, label: "Morning" },
+  { until: 17, period: "afternoon", word: "afternoon", icon: Sun, label: "Afternoon" },
+  { until: 22, period: "evening", word: "evening", icon: Sunset, label: "Evening" },
+  { until: 24, period: "night", word: "evening", icon: Moon, label: "Late night" },
 ];
 
 interface StepContext {
@@ -60,13 +60,14 @@ const BOLD = { strong: "text-slate-900 dark:text-white font-semibold" };
 const BOLD_ACCENT = { strong: "text-emerald-600 dark:text-emerald-300 font-semibold" };
 
 export function DailyBriefing({ today, history7Days, baseline, userName, onOpenChatWithPrompt }: DailyBriefingProps) {
-  const [isRegenerating, setIsRegenerating] = useState(false);
-  const [, setEdition] = useState(0); // bumping re-renders, which re-reads the clock
+  // Collapsed by default: TodayPlan above already carries the day's plan; this is the longer write-up.
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const hour = useClientHour();
 
   const greeting = useMemo(() => {
     const name = userName?.split(" ")[0] || "there";
-    if (hour === null) return { ...PERIODS[0], icon: Sparkles, label: "Daily Edition", text: `Hello, ${name}` };
+    if (hour === null) return { ...PERIODS[0], icon: Sparkles, label: "Today", text: `Hello, ${name}` };
     const slot = PERIODS.find((p) => hour < p.until) ?? PERIODS[3];
     return { ...slot, text: `Good ${slot.word}, ${name}` };
   }, [userName, hour]);
@@ -126,14 +127,6 @@ export function DailyBriefing({ today, history7Days, baseline, userName, onOpenC
     return { sleepText, hrTrendText, actionTip, prompts };
   }, [today, history7Days, baseline, greeting.period]);
 
-  const regenerate = () => {
-    setIsRegenerating(true);
-    setTimeout(() => {
-      setEdition((e) => e + 1);
-      setIsRegenerating(false);
-    }, 600);
-  };
-
   const GreetingIcon = greeting.icon;
   const lines = [
     { dot: "bg-teal-400", text: synthesis.sleepText, styles: BOLD },
@@ -146,34 +139,32 @@ export function DailyBriefing({ today, history7Days, baseline, userName, onOpenC
       <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-gradient-to-br from-teal-500/15 via-indigo-500/10 to-transparent blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-gradient-to-tr from-emerald-500/10 via-cyan-500/10 to-transparent blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 flex items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800/70">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        className={`relative z-10 w-full flex items-center justify-between gap-3 text-left ${open ? "pb-3 border-b border-slate-200 dark:border-slate-800/70" : ""}`}
+      >
         <div className="flex items-center space-x-3">
           <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 text-slate-950 shadow-md shadow-teal-500/20">
-            <Sparkles className="w-4 h-4 fill-slate-950" />
+            <NotebookText className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-wide">AI Daily Health Briefing</span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse" />
-                Live Telemetry Synthesis
-              </span>
-            </div>
+            {/* Written from today's numbers by fixed rules, not by the AI coach: labelled as a summary. */}
+            <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-wide">Daily summary</span>
             <div className="flex items-center space-x-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               <GreetingIcon className="w-3.5 h-3.5 text-amber-400" />
               <span>{greeting.text}</span>
               <span className="text-slate-300 dark:text-slate-600">•</span>
-              <span>{greeting.label}</span>
+              <span>Sleep, heart and movement in a few lines</span>
             </div>
           </div>
         </div>
-        <button onClick={regenerate} disabled={isRegenerating} title="Refresh AI briefing synthesis" aria-label="Refresh briefing" className="shrink-0 inline-flex items-center sm:space-x-1.5 p-2 sm:px-2.5 sm:py-1 text-xs font-medium text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-400 dark:hover:text-slate-200 dark:bg-slate-800/60 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700/60 transition-colors">
-          <RefreshCw className={`w-3.5 h-3.5 sm:w-3 sm:h-3 ${isRegenerating ? "animate-spin text-teal-400" : ""}`} />
-          <span className="hidden sm:inline">{isRegenerating ? "Synthesizing..." : "Refresh"}</span>
-        </button>
-      </div>
+        <ChevronDown className={`w-5 h-5 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
 
-      <div className="relative z-10 mt-3 sm:mt-4 space-y-3">
+      <div id={bodyId} hidden={!open} className="relative z-10 mt-3 sm:mt-4 space-y-3">
         <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-2">
           {lines.map((line, i) => (
             <p key={i} className="flex items-start gap-2">
@@ -185,8 +176,7 @@ export function DailyBriefing({ today, history7Days, baseline, userName, onOpenC
 
         <div className="pt-3 border-t border-slate-200 dark:border-slate-800/60">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Deep-Dive with AI Coach:</span>
-            <span className="text-[10px] text-slate-500">1-click automated inquiry</span>
+            <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Ask the coach about this</span>
           </div>
           <div className="flex flex-col gap-2 sm:grid sm:grid-cols-3">
             {synthesis.prompts.map(({ id, title, icon: Icon, color, prompt }) => (

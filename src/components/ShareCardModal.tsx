@@ -2,6 +2,7 @@
 
 import { Check, Copy, Download, MessageCircle, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useDialog } from "@/hooks/useDialog";
 import type { DailyMetricSummary } from "@/lib/types";
 import { formatDuration, pct, withUnit } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const date = new Date(`${today.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const date = new Date(`${today.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   const stepPct = pct(today.steps, today.stepsGoal);
   const sleep = today.sleepDurationMinutes ? formatDuration(today.sleepDurationMinutes) : "—";
   const rhr = withUnit(today.restingHeartRate, "bpm");
@@ -108,7 +109,7 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
     ctx.strokeStyle = "rgba(16, 185, 129, 0.2)";
     ctx.stroke();
     text(ctx, "🌟 Habit Momentum & Vitality", 72, 356, "bold 15px", "#34d399");
-    text(ctx, `Burned ${calories} with continuous biometric telemetry synced via Fitbit & Apple Health.`, 72, 386, "13px", "#cbd5e1");
+    text(ctx, `Burned ${calories} with continuous biometric telemetry from my wearable.`, 72, 386, "13px", "#cbd5e1");
     text(ctx, "AI Health Tracker • Powered by Google Health API", 48, 450, "11px", "#475569");
   }, [today, userName, date, stepPct, sleep, rhr, calories]);
 
@@ -131,10 +132,28 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
     link.click();
   };
 
+  /** Native share sheet with the card image where the browser supports sharing files (most phones); otherwise download. */
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const share = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !canShare) return download();
+    try {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      const file = blob ? new File([blob], `HealthSnapshot-${today.date}.png`, { type: "image/png" }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "My health snapshot", text: shareText });
+      else await navigator.share({ title: "My health snapshot", text: shareText });
+    } catch (err) {
+      // The user closing the share sheet is not an error; anything else falls back to a download.
+      if ((err as DOMException)?.name !== "AbortError") download();
+    }
+  };
+
+  const dialogRef = useDialog<HTMLDivElement>(true, onClose);
+
   const shareWhatsApp = () => window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, "_blank", "noopener,noreferrer");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="share-title">
       <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800">
           <div className="flex items-center space-x-2.5">
@@ -146,7 +165,7 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
               <p className="text-xs text-slate-400">Export and celebrate your progress with family & friends</p>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+          <button onClick={onClose} aria-label="Close" className="touch-target p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -161,9 +180,9 @@ export function ShareCardModal({ onClose, today, userName = "Health Champion" }:
               {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-300" />}
               <span className={copied ? "text-emerald-400" : ""}>{copied ? "Summary Copied!" : "Copy Text Summary"}</span>
             </button>
-            <button onClick={download} className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-all shadow-md shadow-emerald-600/20">
-              <Download className="w-4 h-4" />
-              <span>Download Card Image</span>
+            <button onClick={canShare ? share : download} className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-all shadow-md shadow-emerald-600/20">
+              {canShare ? <Share2 className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+              <span suppressHydrationWarning>{canShare ? "Share card" : "Download card image"}</span>
             </button>
             <button onClick={shareWhatsApp} className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-[#25D366] text-xs font-semibold border border-[#25D366]/30 transition-all">
               <MessageCircle className="w-4 h-4" />

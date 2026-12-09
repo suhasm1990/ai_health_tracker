@@ -57,7 +57,8 @@ export interface PlanAction {
 
 export interface DayPlan {
   mode: DayMode;
-  readinessScore: number;
+  /** Null when there isn't enough overnight data for a real score (see ReadinessBreakdown.sufficient). */
+  readinessScore: number | null;
   headline: string;
   summary: string;
   workout: PlannedWorkout;
@@ -240,9 +241,10 @@ const GENERAL_WORKOUTS: Record<DayMode, Omit<PlannedWorkout, "done" | "skipped" 
 
 export function buildDayPlan({ today, history, baseline, signals, goals = [], todayWorkouts = [], hour, loggedYesterday = [], skippedToday = false }: DayPlanInput): DayPlan {
   const readiness = calculateReadiness(today, history, baseline);
-  const score = readiness.score;
+  // Without enough overnight data, plan a normal ("steady") day rather than react to placeholder numbers.
+  const score = readiness.sufficient ? readiness.score : null;
   const balance = trainingBalance(history, today.date, baseline);
-  let mode = modeFor(score, signals);
+  let mode = score === null ? (signals?.illness ? "rest" : "steady") : modeFor(score, signals);
   // A big jump in weekly load is when injuries happen: hold back even on a great-feeling day.
   const heldBack = mode === "push" && balance?.state === "overreaching";
   if (heldBack) mode = "steady";
@@ -251,7 +253,7 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
 
   let workout: PlannedWorkout;
   if (session && program?.kind === "program") {
-    workout = adaptSession(session, mode, program.goal.unit, score);
+    workout = adaptSession(session, mode, program.goal.unit, score ?? 65);
   } else {
     const logged = todayWorkouts.length > 0;
     const none = { original: null, fromProgram: false, skipped: false, canSkip: false };
@@ -297,7 +299,7 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
       mode,
       readinessScore: score,
       headline: "Rest day it is. Bank the recovery.",
-      summary: `Today's workout is off the list, and that's fine. Readiness is ${score}/100, so an early night sets you up well for the next session.`,
+      summary: `Today's workout is off the list, and that's fine.${score === null ? "" : ` Readiness is ${score}/100.`} An early night sets you up well for the next session.`,
       workout,
       sleep,
       effort: effortToday(today, "rest", false),
@@ -311,6 +313,10 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
   const summary =
     (heldBack
       ? `Readiness is ${score}/100, but your load this week is ${Math.round((balance!.ratio - 1) * 100)}% above your usual. Train as planned without adding extra; an easier stretch soon keeps injuries away.`
-      : MODE_COPY[mode].summary(score)) + journalNote;
+      : score === null
+        ? mode === "rest"
+          ? MODE_COPY.rest.summary(0)
+          : "Not enough overnight data for a readiness score yet, so this is a normal training day. Wear your watch to bed for a personal plan tomorrow."
+        : MODE_COPY[mode].summary(score)) + journalNote;
   return { mode, readinessScore: score, headline: MODE_COPY[mode].headline, summary, workout, sleep, effort: effortToday(today, mode, workout.done), balance, actions, prompts };
 }

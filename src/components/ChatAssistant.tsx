@@ -2,6 +2,8 @@
 
 import { BatteryCharging, Bot, ChevronDown, ChevronUp, Footprints, Heart, Loader2, Maximize2, Minimize2, Moon, Send, Sparkles, Trash2, User, Wrench, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useDialog } from "@/hooks/useDialog";
+import { CHAT_TTL_DAYS, readPreferences, usePreferences } from "@/lib/preferences";
 import { renderMarkdown } from "@/lib/markdown";
 import { SUGGESTION_ICONS } from "@/components/GoalsPanel";
 import { GOAL_MUTATION_TOOLS, type GoalSuggestion } from "@/lib/goals/types";
@@ -39,12 +41,21 @@ interface ChatAssistantProps {
 }
 
 const MAX_STORED_MESSAGES = 40;
+const CHAT_TTL_MS = CHAT_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+/** The saved conversation, unless it is older than CHAT_TTL_DAYS (then it is removed). */
 function readStoredChat(key?: string): MessageItem[] | null {
   if (!key) return null;
   try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? "null");
-    return Array.isArray(parsed) && parsed.length ? (parsed as MessageItem[]) : null;
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "null") as { savedAt?: number; messages?: MessageItem[] } | MessageItem[] | null;
+    // Older versions stored a bare array with no date: treat it as saved now, so it expires on schedule from here.
+    const stored = Array.isArray(parsed) ? { savedAt: Date.now(), messages: parsed } : parsed;
+    if (!stored?.messages?.length) return null;
+    if (!stored.savedAt || Date.now() - stored.savedAt > CHAT_TTL_MS) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return stored.messages;
   } catch {
     return null;
   }
@@ -90,7 +101,7 @@ async function requestReply(history: MessageItem[], modelId?: string): Promise<P
 }
 
 const CHIP = "inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border text-slate-700 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 text-[11px] transition-all shadow-xs";
-const ICON_BTN = "p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors";
+const ICON_BTN = "touch-target p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors";
 
 export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJournalChanged, storageKey }: ChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -112,21 +123,26 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
       /* storage blocked; the choice lasts for this page only */
     }
   };
+  const [prefs, setPrefs] = usePreferences();
+  const saveHistory = prefs.saveChatHistory;
   // The panel opens closed, so restoring here cannot change the server-rendered markup.
-  const [messages, setMessages] = useState<MessageItem[]>(() => readStoredChat(storageKey) ?? [assistantMessage(WELCOME, { id: "welcome" })]);
+  const [messages, setMessages] = useState<MessageItem[]>(() => (readPreferences().saveChatHistory ? readStoredChat(storageKey) : null) ?? [assistantMessage(WELCOME, { id: "welcome" })]);
   useEffect(() => {
     if (!storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)));
+      // Turning saving off also removes what was already saved.
+      if (!saveHistory) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, JSON.stringify({ savedAt: Date.now(), messages: messages.slice(-MAX_STORED_MESSAGES) }));
     } catch {
       /* storage full or blocked: the chat still works for this page */
     }
-  }, [messages, storageKey]);
+  }, [messages, storageKey, saveHistory]);
   /** Conversation awaiting a reply; non-null while a request is in flight. */
   const [pending, setPending] = useState<MessageItem[] | null>(null);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const inFlight = useRef<MessageItem[] | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const loading = pending !== null;
   /** The last reply created or removed a goal: offer follow-ups instead of leaving a dead end. */
   const goalChanged = !loading && Boolean(messages[messages.length - 1]?.toolsCalled?.some((t) => GOAL_MUTATION_TOOLS.includes(t.name)));
@@ -186,6 +202,9 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
     }
   };
 
+  const close = () => setIsOpen(false);
+  const dialogRef = useDialog<HTMLDivElement>(isOpen, close, inputRef);
+
   const clearChat = () => setMessages([assistantMessage("Conversation cleared. What health or sleep question can I answer for you?", { id: "welcome-cleared" })]);
 
   if (!isOpen) {
@@ -207,7 +226,9 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
         isExpanded ? "inset-4 sm:inset-10" : "bottom-6 right-6 w-full max-w-[440px] h-[640px] max-h-[90vh] max-sm:inset-0 max-sm:h-auto max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:pb-[env(safe-area-inset-bottom)]"
       }`}
       role="dialog"
-      aria-label="Health AI Assistant"
+      aria-modal="true"
+      aria-label="AI coach"
+      ref={dialogRef}
     >
       {/* Header */}
       <div className="p-4 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-transparent border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -228,7 +249,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
                   onChange={(e) => pickModel(e.target.value)}
                   disabled={loading}
                   title={`${provider.name} (${provider.model})`}
-                  className="max-w-[220px] truncate bg-transparent border border-slate-200 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 dark:text-slate-300 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
+                  className="max-w-[220px] truncate bg-transparent border border-slate-200 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 dark:text-slate-300 focus:border-emerald-500 disabled:opacity-60"
                 >
                   {!modelId && <option value="">{provider.name} ({provider.model})</option>}
                   {models.map((m) => (
@@ -246,13 +267,13 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
           </div>
         </div>
         <div className="flex items-center space-x-1">
-          <button onClick={clearChat} title="Clear Chat" className={ICON_BTN}>
+          <button onClick={clearChat} title="Clear chat" aria-label="Clear chat" className={ICON_BTN}>
             <Trash2 className="w-4 h-4" />
           </button>
-          <button onClick={() => setIsExpanded((v) => !v)} title={isExpanded ? "Collapse" : "Expand"} className={`${ICON_BTN} max-sm:hidden`}>
+          <button onClick={() => setIsExpanded((v) => !v)} title={isExpanded ? "Collapse" : "Expand"} aria-label={isExpanded ? "Collapse coach" : "Expand coach"} className={`${ICON_BTN} max-sm:hidden`}>
             {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
-          <button onClick={() => setIsOpen(false)} title="Close Assistant" className={ICON_BTN}>
+          <button onClick={close} title="Close (Esc)" aria-label="Close coach" className={ICON_BTN}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -337,6 +358,7 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
       <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="relative flex items-center">
           <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
@@ -344,16 +366,19 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
             rows={1}
             disabled={loading}
             aria-label="Message"
-            className="w-full pl-3.5 pr-12 py-2.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-emerald-500 resize-none max-h-28"
+            className="w-full pl-3.5 pr-12 py-2.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:border-emerald-500 resize-none max-h-28"
           />
           <button onClick={() => submit(input)} disabled={loading || !input.trim()} aria-label="Send message" className="absolute right-2 p-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:hover:bg-emerald-600 text-white rounded-xl shadow-md transition-colors">
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
           </button>
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 px-1">
-          <span className="hidden sm:inline">Enter to send, Shift+Enter for new line</span>
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-1">
           <span>Can&apos;t detect emergencies. Chest pain or stroke signs: call emergency services.</span>
         </div>
+        <label className="mt-1 flex items-center gap-1.5 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <input type="checkbox" checked={saveHistory} onChange={(e) => setPrefs({ saveChatHistory: e.target.checked })} className="accent-emerald-600" />
+          {saveHistory ? `History is saved on this device for ${CHAT_TTL_DAYS} days` : "History isn't saved: it's gone when you leave"}
+        </label>
       </div>
     </div>
   );

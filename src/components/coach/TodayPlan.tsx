@@ -2,6 +2,8 @@
 
 import { ArrowRight, BedDouble, Check, Dumbbell, Footprints, ListChecks, Loader2, MessageCircle, Minus, Moon, SkipForward, Sparkles, Undo2, Wand2, type LucideIcon } from "lucide-react";
 import type { DayMode, DayPlan, PlanAction } from "@/lib/coach/dayPlan";
+import { useLocale } from "@/hooks/useLocale";
+import { displayClock } from "@/lib/locale";
 
 interface TodayPlanProps {
   plan: DayPlan;
@@ -42,6 +44,7 @@ const todayLabel = () => new Date().toLocaleDateString(undefined, { weekday: "lo
 /** The coach's plan for today, at the top of the dashboard. */
 export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skipPending, skipError }: TodayPlanProps) {
   const { workout, sleep } = plan;
+  const locale = useLocale();
   const style = workout.skipped ? SKIPPED_STYLE : MODE_STYLES[plan.mode];
   const doneCount = plan.actions.filter((a) => a.done).length;
   // A skipped workout is settled, not outstanding: leave it out of the count.
@@ -69,7 +72,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
 
           <div className="mt-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-            Ask your coach
+            Questions about today
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             {plan.prompts.map(({ label, prompt }) => (
@@ -179,10 +182,10 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
                   <BedDouble className="w-3.5 h-3.5" />
                   Tonight
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Wake ~{sleep.wake}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Wake ~{displayClock(sleep.wake, locale)}</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">{sleep.bedtime}</span>
+                <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">{displayClock(sleep.bedtime, locale)}</span>
                 <span className="text-sm text-slate-500 dark:text-slate-400">lights out</span>
               </div>
               <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{sleep.reason}</p>

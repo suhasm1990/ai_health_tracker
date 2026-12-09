@@ -47,7 +47,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
     return () => clearTimeout(timer);
   }, []);
 
-  const { score, tier, factors, baselineLabel } = useMemo(() => calculateReadiness(today, history7Days, baseline), [today, history7Days, baseline]);
+  const { score, sufficient, tier, factors, baselineLabel } = useMemo(() => calculateReadiness(today, history7Days, baseline), [today, history7Days, baseline]);
   const partialHistory = baseline.source === "stored" && baseline.days < baseline.windowDays;
   const styles = TIER_STYLES[tier.theme];
 
@@ -98,7 +98,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
                 <Zap className="w-4 h-4" />
               </div>
               <p className="flex-1 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                <span className="font-semibold text-slate-900 dark:text-white block sm:inline mr-1">Clinical Recommendation:</span>
+                <span className="font-semibold text-slate-900 dark:text-white block sm:inline mr-1">Recommendation:</span>
                 {tier.guidance}
               </p>
             </div>
@@ -114,13 +114,11 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
                       <Icon className={`w-3.5 h-3.5 ${iconClass}`} />
                       <span>{label}</span>
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {factor.score}/{factor.max}
-                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{factor.measured ? `${factor.score}/${factor.max}` : "—"}</span>
                   </div>
                   <div className={`text-[10px] font-medium mb-1.5 truncate ${textClass}`}>{detail(factor)}</div>
                   <div className="w-full h-1.5 bg-slate-200/70 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div className={`h-full bg-gradient-to-r rounded-full transition-all duration-1000 ease-out ${bar}`} style={{ width: `${(factor.score / factor.max) * 100}%` }} />
+                    <div className={`h-full bg-gradient-to-r rounded-full transition-all duration-1000 ease-out ${bar}`} style={{ width: factor.measured ? `${(factor.score / factor.max) * 100}%` : "0%" }} />
                   </div>
                 </div>
               );
@@ -133,7 +131,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
 
         <div className="flex flex-row items-center gap-4 sm:gap-7 shrink-0 w-full sm:w-auto justify-center">
           <div className="relative w-36 h-36 sm:w-52 sm:h-52 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90 transform" viewBox={`0 0 ${CENTER * 2} ${CENTER * 2}`} aria-label={`Readiness ${score} out of 100`}>
+            <svg className="w-full h-full -rotate-90 transform" viewBox={`0 0 ${CENTER * 2} ${CENTER * 2}`} aria-label={sufficient ? `Readiness ${score} out of 100` : "Readiness: not enough data"}>
               <defs>
                 {rings.map((ring) => (
                   <linearGradient key={ring.id} id={`ring-${ring.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -162,7 +160,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
               ))}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
-              <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-none">{score}</span>
+              <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-none">{sufficient ? score : "—"}</span>
               <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Readiness</span>
             </div>
           </div>

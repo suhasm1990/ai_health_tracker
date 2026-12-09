@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CloudOff, Flame, Footprints, Heart, Scale, Sparkles, Wind, Zap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudOff, Flame, Footprints, Heart, Scale, Sparkles, Wind, X, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import { JournalCard, MemoryCard } from "@/components/coach/JournalCard";
@@ -9,7 +9,8 @@ import { SleepHabitsPanel } from "@/components/health/SleepHabitsPanel";
 import { VitalsPanel } from "@/components/health/VitalsPanel";
 import { ScoreRow } from "@/components/today/ScoreRow";
 import { LoadPanel } from "@/components/training/LoadPanel";
-import { BottomTabBar, TopTabs } from "@/components/shell/AppNav";
+import { BottomTabBar, TAB_PANEL_ID, TopTabs } from "@/components/shell/AppNav";
+import { SyncSummary } from "@/components/health/SyncSummary";
 import { ChatAssistant, type ChatAssistantHandle } from "@/components/ChatAssistant";
 import { DailyBriefing } from "@/components/DailyBriefing";
 import { DeviceList } from "@/components/DeviceList";
@@ -25,13 +26,14 @@ import { SleepTimeline } from "@/components/SleepTimeline";
 import { StepChart } from "@/components/StepChart";
 import { TodayActivity } from "@/components/TodayActivity";
 import { WellnessSignals } from "@/components/WellnessSignals";
-import { useDashboardData, type DashboardInitial } from "@/hooks/useDashboardData";
+import { useDashboardData, type DashboardInitial, type Notice } from "@/hooks/useDashboardData";
 import { useGoals } from "@/hooks/useGoals";
 import { useJournal } from "@/hooks/useJournal";
 import { useDayPlan } from "@/hooks/useDayPlan";
 import { useSkipToday } from "@/hooks/useSkipToday";
 import { useTab } from "@/hooks/useTab";
-import type { DailyMetricSummary, DataFreshness } from "@/lib/types";
+import { distanceIn, heightIn, usePreferences, weightIn, type Preferences } from "@/lib/preferences";
+import type { DailyMetricSummary, DataFreshness, HealthMetricsPayload } from "@/lib/types";
 import { formatShortDate, shiftIso, withUnit } from "@/lib/utils";
 
 // Modals load on first open, keeping them out of the initial bundle.
@@ -42,10 +44,16 @@ interface DashboardProps {
   initialAuthStatus: DashboardInitial["authStatus"];
   initialDevices: DashboardInitial["devices"];
   initialMetrics: DashboardInitial["metrics"];
-  initialNotice: string | null;
+  initialNotice: Notice | null;
 }
 
-const metricCards = (t: DailyMetricSummary, readingsFrom: string | null): MetricCardProps[] => [
+/** The step goal is a per-browser preference (Settings); apply it to every day so rings, charts and the plan agree. */
+function withStepGoal(m: HealthMetricsPayload, stepsGoal: number): HealthMetricsPayload {
+  if (m.today.stepsGoal === stepsGoal) return m;
+  return { ...m, today: { ...m.today, stepsGoal }, history7Days: m.history7Days.map((d) => ({ ...d, stepsGoal })), history: m.history?.map((d) => ({ ...d, stepsGoal })) };
+}
+
+const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: Preferences["units"]): MetricCardProps[] => [
   {
     title: "Daily Steps",
     value: t.steps,
@@ -54,7 +62,7 @@ const metricCards = (t: DailyMetricSummary, readingsFrom: string | null): Metric
     accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     goal: { current: t.steps, target: t.stepsGoal, label: "Step Goal" },
     footerItems: [
-      { label: "Distance", value: `${t.distanceKm} km` },
+      { label: "Distance", value: ((d) => `${d.value} ${d.unit}`)(distanceIn(t.distanceKm, units)) },
       { label: "Floors", value: `${t.floors} fl` },
     ],
   },
@@ -110,14 +118,14 @@ const metricCards = (t: DailyMetricSummary, readingsFrom: string | null): Metric
   },
   {
     title: "Body Weight",
-    value: t.weightKg ?? "—",
-    unit: "kg",
+    value: t.weightKg ? weightIn(t.weightKg, units).value : "—",
+    unit: weightIn(0, units).unit,
     icon: Scale,
     accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-    subtitle: "Recorded on Fitbit profile",
+    subtitle: "From your Google Health profile",
     badge: { text: t.bmi && t.bmi >= 18.5 && t.bmi <= 24.9 ? "Normal BMI" : "Recorded Trend", type: "neutral" },
     footerItems: [
-      { label: "Height", value: t.heightMeters ? `${Math.round(t.heightMeters * 100)} cm` : "—" },
+      { label: "Height", value: t.heightMeters ? heightIn(t.heightMeters, units) : "—" },
       { label: "BMI", value: t.bmi ? t.bmi.toFixed(1) : "—" },
     ],
   },
@@ -140,13 +148,45 @@ function StaleDataNotice({ freshness, readingsFrom, onRefresh }: { freshness: Da
   );
 }
 
+/** Success in green, failures in red with role="alert"; a sign-in failure offers Reconnect and stays until dismissed. */
+function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
+  const error = notice.kind === "error";
+  return (
+    <div
+      role={error ? "alert" : "status"}
+      className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 text-xs font-medium animate-in fade-in slide-in-from-top duration-300 shadow-lg ${
+        error
+          ? "bg-rose-500/10 border-rose-500/40 text-rose-900 dark:text-rose-200 shadow-rose-950/10"
+          : "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 shadow-emerald-950/10 dark:shadow-emerald-950/40"
+      }`}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        {error ? <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+        <span>{notice.text}</span>
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
+        {notice.reconnect && (
+          <a href="/connect" className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">
+            Reconnect
+          </a>
+        )}
+        <button onClick={onDismiss} aria-label="Dismiss" className="touch-target p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, initialNotice }: DashboardProps) {
-  const { authStatus, devices, metrics, isInitialLoading, isRefreshing, toast, dismissToast, refreshAll, toggleDemo } = useDashboardData({
+  const { authStatus, devices, metrics: loaded, loadedAt, isInitialLoading, isRefreshing, toast, dismissToast, refreshAll, toggleDemo } = useDashboardData({
     authStatus: initialAuthStatus,
     devices: initialDevices,
     metrics: initialMetrics,
     notice: initialNotice,
   });
+  const [prefs] = usePreferences();
+  const metrics = useMemo(() => withStepGoal(loaded, prefs.stepsGoal), [loaded, prefs.stepsGoal]);
   const [apiTesterOpen, setApiTesterOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTab] = useTab();
@@ -174,6 +214,12 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
   const { plan, hour } = useDayPlan({ today, history: history7Days, baseline, signals: metrics.signals, goals: goals.data?.goals, todayWorkouts: metrics.todayWorkouts, loggedYesterday, skippedToday: skip.skippedToday });
   const tabProps = { tab, onChange: setTab };
   const staleNotice = showStaleNotice && <StaleDataNotice freshness={freshness} readingsFrom={readingsFrom} onRefresh={() => refresh()} />;
+  const openApiTester = authStatus.isAdmin ? () => setApiTesterOpen(true) : undefined;
+  /** The full readiness breakdown lives on the Health tab; jump there and scroll to it. */
+  const openReadiness = () => {
+    setTab("health");
+    setTimeout(() => document.getElementById("readiness")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
@@ -183,52 +229,48 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
         isRefreshing={isRefreshing}
         onToggleDemo={toggleDemo}
         onRefresh={() => refresh()}
-        onOpenApiTester={() => setApiTesterOpen(true)}
+        loadedAt={loadedAt}
+        onOpenApiTester={openApiTester}
         onOpenShareCard={() => setShareOpen(true)}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-2 space-y-4 sm:space-y-6">
-        {toast && (
-          <div role="status" className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 flex items-center justify-between text-xs font-medium animate-in fade-in slide-in-from-top duration-300 shadow-lg shadow-emerald-950/10 dark:shadow-emerald-950/40">
-            <div className="flex items-center space-x-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>{toast}</span>
-            </div>
-            <button onClick={dismissToast} className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-              Dismiss
-            </button>
-          </div>
-        )}
+        {toast && <Toast notice={toast} onDismiss={dismissToast} />}
 
         {authStatus.isDemo && (
           <div className="px-3 py-2.5 sm:px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 text-xs sm:text-sm">
-              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <p className="text-slate-700 dark:text-slate-200 truncate">
+            <div className="flex items-start gap-2.5 min-w-0 text-xs sm:text-sm">
+              <Sparkles className="w-4 h-4 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              {/* Shown in full on phones too: first-time visitors must know these numbers aren't theirs. */}
+              <p className="text-slate-700 dark:text-slate-200">
                 <span className="font-semibold">Demo mode</span>
-                <span className="hidden sm:inline text-slate-500 dark:text-slate-400"> · sample data from three wearables. Connect Google for your own.</span>
+                <span className="text-slate-600 dark:text-slate-400"> · sample data, not yours. </span>
+                <a href="/connect" className="text-slate-600 dark:text-slate-400 underline underline-offset-2 hover:text-slate-900 dark:hover:text-white">
+                  What connecting shares
+                </a>
               </p>
             </div>
-            <a href="/api/auth/login" className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors">
-              Connect
-            </a>
+            {/* The header's Connect is the one sign-in action; here, a signed-in user can switch back to their own data. */}
+            {authStatus.isAuthenticated && (
+              <button onClick={toggleDemo} className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors">
+                Use my data
+              </button>
+            )}
           </div>
         )}
 
         <TopTabs {...tabProps} />
         {staleNotice}
 
+        <div id={TAB_PANEL_ID} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "today" && (
           <div key="today" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
             <TodayPlan plan={plan} hour={hour} userName={userName} isLoading={isInitialLoading} onAsk={ask} onSkip={skip.setSkipped} skipPending={skip.pending} skipError={skip.error} />
-            <ScoreRow plan={plan} today={today} isLoading={isInitialLoading} onOpen={setTab} />
+            <ScoreRow plan={plan} today={today} isLoading={isInitialLoading} onOpen={setTab} onOpenReadiness={openReadiness} />
             <WellnessSignals signals={metrics.signals} onAsk={ask} />
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-[1.5fr_1fr]">
               <JournalCard data={journal.data} error={journal.error} onToggle={journal.toggle} />
               <MemoryCard memories={journal.data?.memories ?? []} persistent={journal.data?.persistent ?? false} onForget={journal.forget} onTell={() => chat.current?.draft("Remember that ")} />
-            </div>
-            <div id="readiness" className="scroll-mt-20">
-              <ReadinessScore today={today} history7Days={history7Days} baseline={baseline} />
             </div>
             <DailyBriefing today={today} history7Days={history7Days} baseline={baseline} userName={userName} onOpenChatWithPrompt={ask} />
           </div>
@@ -237,32 +279,38 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
         {tab === "training" && (
           <div key="training" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
             <LoadPanel plan={plan} history={history7Days} baseline={baseline} onAsk={ask} />
-            <GoalsPanel data={goals.data} error={goals.error} onAsk={ask} onOpenChat={() => chat.current?.open()} onRemove={goals.archive} />
+            <StepChart intradaySteps={metrics.intradaySteps} history={history7Days} longHistory={metrics.history} stepGoal={today.stepsGoal} />
+            <GoalsPanel data={goals.data} error={goals.error} onAsk={ask} onOpenChat={() => chat.current?.open()} onRemove={goals.archive} onCreated={goals.refresh} />
             <TodayActivity workouts={metrics.todayWorkouts} today={today} />
             <HabitStreaks today={today} history7Days={history7Days} />
-            <StepChart intradaySteps={metrics.intradaySteps} history={history7Days} stepGoal={today.stepsGoal} />
           </div>
         )}
 
         {tab === "health" && (
           <div key="health" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
+            <div id="readiness" className="scroll-mt-20">
+              <ReadinessScore today={today} history7Days={history7Days} baseline={baseline} />
+            </div>
+            {/* Device and sync status sit high on Health: it's what people check when numbers look wrong. */}
+            <SyncSummary devices={devices} loadedAt={loadedAt} freshness={freshness} isDemo={authStatus.isDemo} />
+            <DeviceList devices={devices} onSync={() => refresh("Devices synced and metrics refreshed.")} isSyncing={isRefreshing} isDemo={authStatus.isDemo} onTryDemo={toggleDemo} />
             <VitalsPanel today={today} history={history7Days} baseline={baseline} onAsk={ask} />
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-              {metricCards(today, readingsFrom).map((card) => (
+              {metricCards(today, readingsFrom, prefs.units).map((card) => (
                 <MetricCard key={card.title} {...card} isLoading={isInitialLoading} />
               ))}
             </div>
-            <SleepTimeline today={today} history={history7Days} />
+            <SleepTimeline today={today} history={history7Days} longHistory={metrics.history} />
             <SleepHabitsPanel history={history7Days} />
-            <HeartRateChart intradayHeartRate={metrics.intradayHeartRate} history={history7Days} today={today} />
-            <DeviceList devices={devices} onSync={() => refresh("Devices synced and metrics refreshed.")} isSyncing={isRefreshing} isDemo={authStatus.isDemo} onTryDemo={toggleDemo} />
+            <HeartRateChart intradayHeartRate={metrics.intradayHeartRate} history={history7Days} longHistory={metrics.history} today={today} />
           </div>
         )}
+        </div>
       </main>
 
-      <Footer apiVersion={authStatus.apiVersion} onOpenApiTester={() => setApiTesterOpen(true)} />
+      <Footer apiVersion={authStatus.apiVersion} onOpenApiTester={openApiTester} />
 
-      {apiTesterOpen && <ApiTester onClose={() => setApiTesterOpen(false)} apiVersion={authStatus.apiVersion} />}
+      {apiTesterOpen && authStatus.isAdmin && <ApiTester onClose={() => setApiTesterOpen(false)} apiVersion={authStatus.apiVersion} />}
       {shareOpen && <ShareCardModal onClose={() => setShareOpen(false)} today={today} userName={userName} />}
       <ChatAssistant
         key={scope}

@@ -163,6 +163,11 @@ export interface HealthMetricsPayload {
   intradaySteps: IntradayStepPoint[];
   intradayHeartRate: IntradayHeartRatePoint[];
   history7Days: DailyMetricSummary[];
+  /**
+   * Up to 90 days ending today, oldest first, for the 30- and 90-day chart views. Stored history
+   * with the live 7-day window on top; absent without a database (charts then offer 7 days only).
+   */
+  history?: DailyMetricSummary[];
   freshness: DataFreshness;
   todayWorkouts: WorkoutSession[];
   baseline: PersonalBaseline;
@@ -210,4 +215,6 @@ export interface AuthStatus {
   scopesGranted: string[];
   apiVersion: string;
   llm?: LlmStatus;
+  /** In ADMIN_EMAILS: sees /admin and the developer API Explorer. */
+  isAdmin?: boolean;
 }

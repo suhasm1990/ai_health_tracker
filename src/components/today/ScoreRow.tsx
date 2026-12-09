@@ -7,12 +7,16 @@ import type { Tab } from "@/hooks/useTab";
 import type { DayPlan } from "@/lib/coach/dayPlan";
 import type { DailyMetricSummary } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
+import { useLocale } from "@/hooks/useLocale";
+import { displayClock } from "@/lib/locale";
 
 interface ScoreRowProps {
   plan: DayPlan;
   today: DailyMetricSummary;
   isLoading?: boolean;
   onOpen: (tab: Tab) => void;
+  /** Opens the full readiness breakdown (on the Health tab). */
+  onOpenReadiness: () => void;
 }
 
 const readinessColor = (s: number) => (s >= 85 ? "text-emerald-500" : s >= 65 ? "text-sky-500" : "text-amber-500");
@@ -26,7 +30,7 @@ function ScoreCard({ title, icon, ring, value, caption, onClick }: { title: stri
     >
       {ring}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           {icon}
           {title}
         </div>
@@ -40,25 +44,49 @@ function ScoreCard({ title, icon, ring, value, caption, onClick }: { title: stri
 
 const Big = ({ children }: { children: ReactNode }) => <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white leading-none">{children}</span>;
 
+function SkeletonCard({ title }: { title: string }) {
+  return (
+    <div className="flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 shadow-xs" aria-hidden>
+      <div className="w-[76px] h-[76px] rounded-full border-8 border-slate-200 dark:border-slate-800 animate-pulse shrink-0" />
+      <div className="flex-1 space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{title}</div>
+        <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
+        <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
 /** Readiness, sleep and effort at a glance; each opens the tab with the detail. */
-export function ScoreRow({ plan, today, isLoading, onOpen }: ScoreRowProps) {
+export function ScoreRow({ plan, today, isLoading, onOpen, onOpenReadiness }: ScoreRowProps) {
+  const locale = useLocale();
+  // While the first load runs, today's numbers are placeholders (0 steps), so show shapes, never values.
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="status" aria-label="Loading today's scores">
+        {["Readiness", "Sleep", "Effort"].map((t) => (
+          <SkeletonCard key={t} title={t} />
+        ))}
+      </div>
+    );
+  }
   const { effort } = plan;
   const sleepScore = today.sleepScore || null;
   const effortWord =
     effort.status === "in_range" ? "In target" : effort.status === "above" ? "Above target" : plan.workout.done ? "Workout done" : plan.mode === "rest" ? "Resting" : "Below target";
   return (
-    <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 ${isLoading ? "animate-pulse" : ""}`}>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <ScoreCard
         title="Readiness"
         icon={<Zap className="w-3.5 h-3.5 text-emerald-500" />}
         ring={
-          <Ring value={plan.readinessScore} colorClass={readinessColor(plan.readinessScore)} label={`Readiness ${plan.readinessScore} of 100`}>
-            <Big>{plan.readinessScore}</Big>
+          <Ring value={plan.readinessScore} colorClass={plan.readinessScore === null ? "text-slate-400" : readinessColor(plan.readinessScore)} label={plan.readinessScore === null ? "Readiness: not enough data" : `Readiness ${plan.readinessScore} of 100`}>
+            <Big>{plan.readinessScore ?? "—"}</Big>
           </Ring>
         }
-        value={plan.mode === "push" ? "Ready to push" : plan.mode === "steady" ? "Steady" : plan.mode === "recover" ? "Recovering" : "Needs rest"}
-        caption="HRV, sleep, resting HR, strain"
-        onClick={() => document.getElementById("readiness")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        value={plan.readinessScore === null ? "Not enough data" : plan.mode === "push" ? "Ready to push" : plan.mode === "steady" ? "Steady" : plan.mode === "recover" ? "Recovering" : "Needs rest"}
+        caption={plan.readinessScore === null ? "Needs last night's sleep and heart data" : "HRV, sleep, resting HR, strain"}
+        onClick={onOpenReadiness}
       />
       <ScoreCard
         title="Sleep"
@@ -69,7 +97,7 @@ export function ScoreRow({ plan, today, isLoading, onOpen }: ScoreRowProps) {
           </Ring>
         }
         value={sleepScore ? `${sleepWord(sleepScore)} · ${formatDuration(today.sleepDurationMinutes)}` : "No sleep recorded"}
-        caption={plan.sleep ? `Tonight: in bed by ${plan.sleep.bedtime}` : "Wear your watch to bed"}
+        caption={plan.sleep ? `Tonight: in bed by ${displayClock(plan.sleep.bedtime, locale)}` : "Wear your watch to bed"}
         onClick={() => onOpen("health")}
       />
       <ScoreCard

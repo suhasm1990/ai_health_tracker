@@ -1,6 +1,6 @@
 import { GOALS } from "./constants";
 import { recentBaseline } from "./baseline";
-import { dayLabel, emptyDay, lastDays, todayIso, zoneForBpm } from "./utils";
+import { dayLabel, emptyDay, lastDays, shiftIso, todayIso, zoneForBpm } from "./utils";
 import type {
   DailyMetricSummary,
   HealthMetricsPayload,
@@ -137,6 +137,30 @@ export const MOCK_TODAY_WORKOUT: WorkoutSession = {
   },
 };
 
+/** Days before the 7-day window (to 90 in all), cycling the sample week with a gentle trend so 30/90-day charts have shape. */
+function mockLongHistory(today: string): DailyMetricSummary[] {
+  const extra = MOCK_LONG_HISTORY_DAYS - HISTORY.length;
+  return lastDays(shiftIso(today, -HISTORY.length), extra).map((date, i) => {
+    const src = HISTORY[i % HISTORY.length];
+    const drift = (extra - i) / extra; // 1 at the oldest day, ~0 near the window
+    const wobble = Math.sin(i * 1.7) * 0.08;
+    const scale = (v: number | null | undefined, k = 1) => (v ? Math.round(v * (1 + wobble * k)) : null);
+    const sleep = Math.round((src.sleepDurationMinutes ?? 450) * (1 + wobble * 0.5));
+    return {
+      ...emptyDay(date, dayLabel(date, today)),
+      ...src,
+      steps: scale(src.steps) ?? 0,
+      restingHeartRate: src.restingHeartRate ? Math.round(src.restingHeartRate + drift * 2 + wobble * 10) : null,
+      heartRateVariability: src.heartRateVariability ? Math.round(src.heartRateVariability - drift * 4 + wobble * 20) : null,
+      sleepDurationMinutes: sleep,
+      sleepScore: Math.min(97, Math.round((src.sleepScore ?? 80) * (1 + wobble * 0.3))),
+      sleepStages: mockStages(sleep, (i % 3) * 0.01),
+    };
+  });
+}
+
+const MOCK_LONG_HISTORY_DAYS = 90;
+
 /** Demo metrics stamped with real calendar dates ending at `today`. */
 export function getMockMetrics(today: string = todayIso()): HealthMetricsPayload {
   const history7Days = lastDays(today, HISTORY.length).map((date, i) => ({
@@ -149,6 +173,7 @@ export function getMockMetrics(today: string = todayIso()): HealthMetricsPayload
     intradaySteps: MOCK_INTRADAY_STEPS,
     intradayHeartRate: MOCK_INTRADAY_HEART_RATE,
     history7Days,
+    history: [...mockLongHistory(today), ...history7Days],
     baseline: recentBaseline(history7Days, today),
     freshness: { syncedToday: true, fallbackDate: null },
     todayWorkouts: [MOCK_TODAY_WORKOUT],

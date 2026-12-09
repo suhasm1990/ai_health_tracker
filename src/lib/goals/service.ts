@@ -84,7 +84,7 @@ export async function loadActivity(ctx: GoalContext, fromIso: string): Promise<A
     const t = payload.today;
     if (!payload.freshness.fallbackDate && (t.sleepDurationMinutes > 0 || t.heartRateVariability !== null)) {
       const r = calculateReadiness(t, payload.history7Days, payload.baseline);
-      data.readiness = { score: r.score, label: r.tier.label };
+      if (r.sufficient) data.readiness = { score: r.score, label: r.tier.label };
     }
     for (const d of [...payload.history7Days, payload.today]) {
       if (d.date >= from) data.days.set(d.date, { steps: d.steps, distanceKm: d.distanceKm, activeMinutes: d.activeZoneMinutes });

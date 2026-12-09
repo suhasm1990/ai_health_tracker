@@ -1,7 +1,9 @@
 "use client";
 
-import { Activity, Code2, LogIn, LogOut, Menu, Radio, RefreshCw, Share2, X } from "lucide-react";
-import { useState } from "react";
+import { Activity, Code2, LogIn, LogOut, Menu, Radio, RefreshCw, Settings, Share2, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { clearOfflineData } from "@/components/ServiceWorker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
 import type { AuthStatus, PairedDevice } from "@/lib/types";
@@ -12,16 +14,42 @@ interface HeaderProps {
   isRefreshing: boolean;
   onToggleDemo: () => void;
   onRefresh: () => void;
-  onOpenApiTester: () => void;
+  /** When metrics last arrived (epoch ms); shown as "Updated 3m ago". */
+  loadedAt?: number | null;
+  /** Developer tool; only passed for admins. */
+  onOpenApiTester?: () => void;
   onOpenShareCard: () => void;
 }
 
-const LOGIN_URL = "/api/auth/login";
+/** The pre-consent page, which explains what connecting shares before sending people to Google. */
+const LOGIN_URL = "/connect";
+
+/** Re-renders every `ms` so relative times stay true. */
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function UpdatedAgo({ loadedAt, className = "" }: { loadedAt: number; className?: string }) {
+  const now = useNow(30_000);
+  const minutes = Math.max(0, Math.floor((now - loadedAt) / 60_000));
+  const text = minutes < 1 ? "Updated just now" : minutes < 60 ? `Updated ${minutes} min ago` : `Updated ${Math.floor(minutes / 60)} h ago`;
+  return (
+    <span className={`text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap ${className}`} title={new Date(loadedAt).toLocaleString()} suppressHydrationWarning>
+      {text}
+    </span>
+  );
+}
 
 /** Clears the session cookie, then reloads so the server re-renders in demo mode. */
 async function logout() {
   try {
     await fetch("/api/auth/logout", { method: "POST" });
+    await clearOfflineData();
   } finally {
     window.location.reload();
   }
@@ -48,7 +76,7 @@ function DemoToggle({ isDemo, onClick, className = "" }: { isDemo: boolean; onCl
   );
 }
 
-export function Header({ authStatus, devices, isRefreshing, onToggleDemo, onRefresh, onOpenApiTester, onOpenShareCard }: HeaderProps) {
+export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onToggleDemo, onRefresh, onOpenApiTester, onOpenShareCard }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const showDemoToggle = authStatus.isDemo || devices.length === 0;
   const { user } = authStatus;
@@ -100,7 +128,11 @@ export function Header({ authStatus, devices, isRefreshing, onToggleDemo, onRefr
 
         {/* Desktop controls */}
         <div className="hidden md:flex items-center space-x-2.5 shrink-0 whitespace-nowrap">
+          {loadedAt !== null && !authStatus.isDemo && <UpdatedAgo loadedAt={loadedAt} className="hidden lg:inline" />}
           <ThemeToggle />
+          <Link href="/settings" title="Settings" aria-label="Settings" className={`p-2 ${SECONDARY_BTN}`}>
+            <Settings className="w-4 h-4" />
+          </Link>
           <button onClick={onRefresh} disabled={isRefreshing} title="Refresh Metrics" aria-label="Refresh metrics" className={`p-2 ${SECONDARY_BTN}`}>
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-emerald-500 dark:text-emerald-400" : ""}`} />
           </button>
@@ -117,7 +149,7 @@ export function Header({ authStatus, devices, isRefreshing, onToggleDemo, onRefr
           {authStatus.isAuthenticated ? (
             <div className="flex items-center space-x-2 pl-1 border-l border-slate-200 dark:border-slate-700/60">
               <Avatar user={user} className="ring-emerald-500/50" />
-              <button onClick={logout} title="Disconnect Google Account" aria-label="Sign out" className={`p-1.5 hover:text-rose-600! dark:hover:text-rose-400! ${SECONDARY_BTN}`}>
+              <button onClick={logout} title="Sign out" aria-label="Sign out" className={`touch-target p-1.5 hover:text-rose-600! dark:hover:text-rose-400! ${SECONDARY_BTN}`}>
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
@@ -179,21 +211,23 @@ export function Header({ authStatus, devices, isRefreshing, onToggleDemo, onRefr
             </button>
           </div>
 
+          {loadedAt !== null && !authStatus.isDemo && <UpdatedAgo loadedAt={loadedAt} className="block px-1" />}
+
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Appearance</span>
             <ThemeToggle />
           </div>
 
           <div className="flex items-center space-x-2 pt-0.5">
-            <button onClick={closeMenuThen(onOpenApiTester)} className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 text-xs font-medium rounded-xl! ${SECONDARY_BTN}`}>
-              <Code2 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-              <span>API Explorer & Tester</span>
-            </button>
-            {!authStatus.isAuthenticated && (
-              <a href={LOGIN_URL} className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl! ${PRIMARY_BTN}`}>
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Connect Google</span>
-              </a>
+            <Link href="/settings" className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2.5 text-xs font-medium rounded-xl! ${SECONDARY_BTN}`}>
+              <Settings className="w-3.5 h-3.5" />
+              <span>Settings & privacy</span>
+            </Link>
+            {onOpenApiTester && (
+              <button onClick={closeMenuThen(onOpenApiTester)} className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2.5 text-xs font-medium rounded-xl! ${SECONDARY_BTN}`}>
+                <Code2 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                <span>API Explorer</span>
+              </button>
             )}
           </div>
         </div>

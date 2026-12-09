@@ -84,10 +84,10 @@ export function dayLabel(iso: string, today: string): string {
   return WEEKDAY_SHORT[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
 }
 
-/** "Sep 21" style label for an ISO date. */
-export function formatShortDate(iso: string): string {
+/** "Sep 21" / "21 Sept" style label for an ISO date, in `locale` (default: the user's own). */
+export function formatShortDate(iso: string, locale?: string): string {
   const { year, month, day } = isoToCivil(iso);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /** ISO dates for the last `count` days ending at `endIso`, oldest first. */

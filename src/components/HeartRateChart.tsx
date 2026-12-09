@@ -1,12 +1,14 @@
 "use client";
 
-import { Calendar, Clock, Heart } from "lucide-react";
+import { Clock, Heart } from "lucide-react";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartEmpty, ChartLegend, TooltipBox, TooltipRow, type TooltipContent } from "@/components/ui/ChartTooltip";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { ViewToggle } from "@/components/ui/ViewToggle";
+import { TREND_DAYS, tickInterval, trendDays, trendOptions, type TrendView } from "@/components/ui/trendRange";
+import { useLocale } from "@/hooks/useLocale";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import type { DailyMetricSummary, IntradayHeartRatePoint } from "@/lib/types";
 import { meanOf, withUnit } from "@/lib/utils";
@@ -14,14 +16,12 @@ import { meanOf, withUnit } from "@/lib/utils";
 interface HeartRateChartProps {
   intradayHeartRate: IntradayHeartRatePoint[];
   history: DailyMetricSummary[];
+  /** Up to 90 days, for the 30/90-day views. */
+  longHistory?: DailyMetricSummary[];
   today: DailyMetricSummary;
 }
 
-type View = "intraday" | "weekly";
-const VIEWS = [
-  { value: "intraday" as const, label: "Today (24h)", icon: Clock },
-  { value: "weekly" as const, label: "7-Day Trend", icon: Calendar },
-];
+type View = "intraday" | TrendView;
 const MARGIN = { top: 10, right: 10, left: -20, bottom: 0 };
 const LEGEND = [
   { label: "Daily Avg HR", swatch: "w-2.5 h-2.5 rounded-full bg-rose-500" },
@@ -56,9 +56,15 @@ function WeeklyTooltip({ active, payload, label }: TooltipContent<DailyMetricSum
   );
 }
 
-export function HeartRateChart({ intradayHeartRate, history, today }: HeartRateChartProps) {
-  const [view, setView] = useState<View>("intraday");
+export function HeartRateChart({ intradayHeartRate, history: history7Days, longHistory, today }: HeartRateChartProps) {
+  const options = trendOptions(longHistory);
+  // On the Health tab the longer view is the useful default once enough history is stored.
+  const [view, setView] = useState<View>(options.some((o) => o.value === "30d") ? "30d" : "intraday");
   const theme = useChartTheme();
+  const locale = useLocale();
+  const views = [{ value: "intraday" as View, label: "Today", icon: Clock }, ...options];
+  const days = view === "intraday" ? 7 : TREND_DAYS[view];
+  const history = trendDays(view === "intraday" ? "7d" : view, history7Days, longHistory, locale);
 
   const weeklyAvg = meanOf(history, (h) => h.avgHeartRate) ?? today.avgHeartRate;
   const weeklyResting = meanOf(history, (h) => h.restingHeartRate) ?? today.restingHeartRate;
@@ -73,15 +79,15 @@ export function HeartRateChart({ intradayHeartRate, history, today }: HeartRateC
           { label: "Peak Today", value: withUnit(today.maxHeartRate, "bpm"), valueClass: "text-amber-600 dark:text-amber-400" },
         ]
       : [
-          { label: "7-Day Avg Resting", value: withUnit(weeklyResting, "bpm"), valueClass: "text-sky-600 dark:text-sky-400" },
-          { label: "7-Day Avg HR", value: withUnit(weeklyAvg, "bpm"), valueClass: "text-rose-600 dark:text-rose-400" },
-          { label: "7-Day Peak HR", value: withUnit(weeklyPeak, "bpm"), valueClass: "text-amber-600 dark:text-amber-400" },
+          { label: `${days}-Day Avg Resting`, value: withUnit(weeklyResting, "bpm"), valueClass: "text-sky-600 dark:text-sky-400" },
+          { label: `${days}-Day Avg HR`, value: withUnit(weeklyAvg, "bpm"), valueClass: "text-rose-600 dark:text-rose-400" },
+          { label: `${days}-Day Peak HR`, value: withUnit(weeklyPeak, "bpm"), valueClass: "text-amber-600 dark:text-amber-400" },
         ];
 
   return (
     <Panel>
-      <PanelHeader icon={Heart} iconClass="bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/20" title="Heart Rate" subtitle={view === "intraday" ? "Intraday 24h continuous readings" : "7-Day resting, avg & peak heart rate"}>
-        <ViewToggle value={view} options={VIEWS} onChange={setView} activeClass="bg-rose-600" />
+      <PanelHeader icon={Heart} iconClass="bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/20" title="Heart Rate" subtitle={view === "intraday" ? "Intraday 24h continuous readings" : `${days}-day resting, average and peak heart rate`}>
+        <ViewToggle value={view} options={views} onChange={setView} activeClass="bg-rose-600" label="Heart rate chart range" />
       </PanelHeader>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-3 sm:mb-4 text-xs">
@@ -121,20 +127,20 @@ export function HeartRateChart({ intradayHeartRate, history, today }: HeartRateC
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
-                <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} />
+                <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} interval={tickInterval(view)} />
                 <YAxis stroke={theme.axis} fontSize={11} tickLine={false} domain={[40, 180]} />
                 <Tooltip content={<WeeklyTooltip />} />
                 {weeklyResting && <ReferenceLine y={weeklyResting} stroke="#38BDF8" strokeDasharray="3 3" label={{ value: "Avg Resting", fill: "#0284C7", fontSize: 10, position: "left" }} />}
                 <Area type="monotone" name="Daily Avg" dataKey="avgHeartRate" stroke="#F43F5E" strokeWidth={2.5} fill="url(#hr-weekly)" />
-                <Line type="monotone" name="Resting HR" dataKey="restingHeartRate" stroke="#38BDF8" strokeWidth={2} strokeDasharray="3 3" dot={{ r: 3.5, fill: "#38BDF8" }} />
-                <Line type="monotone" name="Peak HR" dataKey="maxHeartRate" stroke="#F59E0B" strokeWidth={1.5} strokeDasharray="2 2" dot={{ r: 3, fill: "#F59E0B" }} />
+                <Line type="monotone" name="Resting HR" dataKey="restingHeartRate" stroke="#38BDF8" strokeWidth={2} strokeDasharray="3 3" dot={days > 7 ? false : { r: 3.5, fill: "#38BDF8" }} />
+                <Line type="monotone" name="Peak HR" dataKey="maxHeartRate" stroke="#F59E0B" strokeWidth={1.5} strokeDasharray="2 2" dot={days > 7 ? false : { r: 3, fill: "#F59E0B" }} />
               </ComposedChart>
             )}
           </ResponsiveContainer>
         )}
       </div>
 
-      {view === "weekly" && <ChartLegend items={LEGEND} />}
+      {view !== "intraday" && <ChartLegend items={LEGEND} />}
     </Panel>
   );
 }

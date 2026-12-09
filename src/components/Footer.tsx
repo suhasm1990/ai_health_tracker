@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-export function Footer({ apiVersion, onOpenApiTester }: { apiVersion: string; onOpenApiTester: () => void }) {
+/** `onOpenApiTester` is only passed for admins: the API Explorer is a developer tool, not a consumer feature. */
+export function Footer({ apiVersion, onOpenApiTester }: { apiVersion: string; onOpenApiTester?: () => void }) {
   return (
     <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 mt-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:mt-6 sm:py-8 transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
@@ -13,12 +14,17 @@ export function Footer({ apiVersion, onOpenApiTester }: { apiVersion: string; on
             <span>Fitbit & Apple Health Compatible</span>
           </div>
           <div className="flex items-center gap-4">
+            <Link href="/settings" className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">
+              Settings
+            </Link>
             <Link href="/privacy" className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">
               Privacy Policy
             </Link>
-            <button onClick={onOpenApiTester} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">
-              API Explorer
-            </button>
+            {onOpenApiTester && (
+              <button onClick={onOpenApiTester} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">
+                API Explorer
+              </button>
+            )}
           </div>
         </div>
 

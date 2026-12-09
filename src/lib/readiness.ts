@@ -11,11 +11,18 @@ export interface ReadinessFactor {
   status: string;
   description: string;
   valueFormatted: string;
+  /** False when nothing was recorded for this pillar and its score is a cautious placeholder. */
+  measured: boolean;
 }
 
 export interface ReadinessBreakdown {
-  /** 0-100 */
+  /** 0-100. Only meaningful when `sufficient` is true; never show it as measured otherwise. */
   score: number;
+  /**
+   * True when last night's sleep and at least one heart reading (HRV or resting HR) were recorded.
+   * Without them the total would mostly be placeholders, so the UI says "not enough data" instead.
+   */
+  sufficient: boolean;
   /** Window the personal baseline spans, e.g. "30-day". */
   baselineLabel: string;
   tier: { label: string; subtitle: string; theme: ReadinessTheme; guidance: string };
@@ -43,6 +50,13 @@ const HRV_BANDS: { min: number; score: number; status: string; describe: (hrv: n
   { min: 0, score: 10, status: "Elevated Strain", describe: (h) => `HRV is ${h} ms, indicating heavy sympathetic stress.` },
 ];
 
+const INSUFFICIENT_TIER: ReadinessBreakdown["tier"] = {
+  label: "Not enough data",
+  subtitle: "Waiting for overnight readings",
+  theme: "teal",
+  guidance: "Readiness needs last night's sleep and a heart reading (HRV or resting heart rate). Wear your watch overnight and sync in the morning; until then, train by feel.",
+};
+
 const pctDelta = (ratio: number) => Math.round(Math.abs(ratio - 1) * 100);
 
 /** Below this much sleep, a high Deep + REM share cannot stand in for duration. */
@@ -64,27 +78,30 @@ export function calculateReadiness(today: DailyMetricSummary, history: DailyMetr
   const hrDiff = rhr ? baselineRestingHr - rhr : 0;
 
   // 1. Autonomic
-  // Without HRV the pillar is estimated, so it never scores above a measured "Optimal" reading.
-  let autonomic = { score: 31, status: "Balanced", description: "Autonomic tone is aligned with physiological baseline.", ratio: 1, isPeak: false };
+  // Without HRV the pillar is estimated from resting HR, so it never scores above a measured "Optimal" reading.
+  // With neither, it gets a cautious placeholder (60% of the pillar) and is marked as not measured.
+  let autonomic = { score: 24, status: "Not measured", description: "No HRV or resting heart rate recorded, so autonomic tone is unknown.", ratio: 1, isPeak: false, measured: false };
   if (hrv && baselineHrvMs > 0) {
     const ratio = Number((hrv / baselineHrvMs).toFixed(2));
     const band = HRV_BANDS.find((b) => ratio >= b.min)!;
-    autonomic = { score: band.score, status: band.status, description: band.describe(hrv, ratio, label), ratio, isPeak: band.score === 40 };
+    autonomic = { score: band.score, status: band.status, description: band.describe(hrv, ratio, label), ratio, isPeak: band.score === 40, measured: true };
   } else if (rhr) {
-    autonomic = { ...autonomic, score: hrDiff >= 3 ? 34 : hrDiff >= 0 ? 31 : 24, description: "HRV not captured; autonomic tone estimated from resting cardiac recovery." };
+    autonomic = { ...autonomic, score: hrDiff >= 3 ? 34 : hrDiff >= 0 ? 31 : 24, status: "Estimated", description: "HRV not captured; autonomic tone estimated from resting cardiac recovery.", measured: true };
   }
 
   // 2. Sleep
   const sleepMins = today.sleepDurationMinutes;
-  const sleepScore = today.sleepScore || (sleepMins ? Math.min(100, Math.round((sleepMins / GOALS.sleepMinutes) * 85)) : 75);
+  const sleepMeasured = today.sleepScore > 0 || sleepMins > 0;
+  // No sleep recorded: a cautious placeholder (60% of the pillar), never an assumed good night.
+  const sleepScore = today.sleepScore || (sleepMins ? Math.min(100, Math.round((sleepMins / GOALS.sleepMinutes) * 85)) : 0);
   const restorativeShare = sleepMins > 0 ? restorativeMinutes(today.sleepStages) / sleepMins : 0;
   const basePts = Math.round((sleepScore / 100) * FACTOR_MAX.sleep);
   const restorativeNight = restorativeShare >= 0.35 && sleepMins >= MIN_RESTORATIVE_NIGHT_MINUTES;
-  const sleepPts = sleepScore >= 90 ? 35 : sleepScore >= 85 || restorativeNight ? Math.max(34, basePts) : basePts;
-  const sleepStatus = sleepScore >= 85 ? "Optimal" : sleepScore >= 75 ? "Good" : sleepScore >= 60 ? "Moderate" : "Insufficient";
+  const sleepPts = !sleepMeasured ? Math.round(FACTOR_MAX.sleep * 0.6) : sleepScore >= 90 ? 35 : sleepScore >= 85 || restorativeNight ? Math.max(34, basePts) : basePts;
+  const sleepStatus = !sleepMeasured ? "Not recorded" : sleepScore >= 85 ? "Optimal" : sleepScore >= 75 ? "Good" : sleepScore >= 60 ? "Moderate" : "Insufficient";
 
   // 3. Cardiac
-  let cardiac = { score: 14, status: "Stable", description: `Resting HR logged at ${rhr || baselineRestingHr} bpm.` };
+  let cardiac = { score: 9, status: "Not measured", description: "No resting heart rate recorded today." };
   if (rhr) {
     cardiac =
       hrDiff >= 2
@@ -100,13 +117,16 @@ export function calculateReadiness(today: DailyMetricSummary, history: DailyMetr
   const steps = today.steps;
   const stepsText = `${steps.toLocaleString()} steps`;
   const vitality =
-    steps > 15000
+    steps === 0
+      ? { score: 8, strainLevel: "Low" as const, status: "No steps yet", description: "No steps recorded yet today, so strain is assumed low but not confirmed." }
+      : steps > 15000
       ? { score: 7, strainLevel: "High" as const, status: "Strained", description: `High physical strain accumulated today (${stepsText}).` }
       : steps > 8000
         ? { score: 9, strainLevel: "Moderate" as const, status: "Active", description: `Moderate active movement logged today (${stepsText}).` }
         : { score: 10, strainLevel: "Low" as const, status: "Fresh", description: `Fresh physical capacity with low morning strain (${stepsText}).` };
 
   const score = Math.min(100, Math.max(0, autonomic.score + sleepPts + cardiac.score + vitality.score));
+  const sufficient = sleepMeasured && Boolean(hrv || rhr);
 
   const tier: ReadinessBreakdown["tier"] =
     score >= 85
@@ -134,21 +154,23 @@ export function calculateReadiness(today: DailyMetricSummary, history: DailyMetr
 
   return {
     score,
+    sufficient,
     baselineLabel: label,
-    tier,
+    tier: sufficient ? tier : INSUFFICIENT_TIER,
     factors: {
-      autonomic: { ...autonomic, max: FACTOR_MAX.autonomic, valueFormatted: hrv ? `${hrv} ms` : "Estimated", hrvMs: hrv, baselineHrvMs },
+      autonomic: { ...autonomic, max: FACTOR_MAX.autonomic, valueFormatted: hrv ? `${hrv} ms` : rhr ? "Estimated" : "No data", hrvMs: hrv, baselineHrvMs },
       sleep: {
         score: sleepPts,
         max: FACTOR_MAX.sleep,
         status: sleepStatus,
-        description: sleepMins > 0 ? `Logged ${formatDuration(sleepMins)} with a Sleep Score of ${sleepScore}/100.` : "Sleep session not recorded; using baseline recovery assumptions.",
-        valueFormatted: `${sleepScore}/100`,
+        description: sleepMins > 0 ? `Logged ${formatDuration(sleepMins)} with a Sleep Score of ${sleepScore}/100.` : "No sleep recorded last night.",
+        valueFormatted: sleepMeasured ? `${sleepScore}/100` : "No data",
+        measured: sleepMeasured,
         sleepScore,
         durationMinutes: sleepMins,
       },
-      cardiac: { ...cardiac, max: FACTOR_MAX.cardiac, valueFormatted: rhr ? `${rhr} bpm` : "Baseline", restingHr: rhr, baselineRestingHr, diffBpm: hrDiff },
-      vitality: { ...vitality, max: FACTOR_MAX.vitality, valueFormatted: stepsText, steps },
+      cardiac: { ...cardiac, max: FACTOR_MAX.cardiac, valueFormatted: rhr ? `${rhr} bpm` : "No data", measured: Boolean(rhr), restingHr: rhr, baselineRestingHr, diffBpm: hrDiff },
+      vitality: { ...vitality, max: FACTOR_MAX.vitality, valueFormatted: stepsText, measured: steps > 0, steps },
     },
   };
 }
