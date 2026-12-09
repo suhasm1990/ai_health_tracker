@@ -63,18 +63,20 @@ const isWatchSource = (ds: api.DataSource) => ds.device?.formFactor === "WATCH" 
 
 const isPhoneSource = (ds: api.DataSource) => ds.device?.formFactor === "PHONE" || has(ds.device?.model, "iphone") || has(ds.device?.displayName, "iphone");
 
-/** Name for Apple data that does not say which device recorded it, such as daily summaries Apple Health works out. */
-export const APPLE_HEALTH = "Apple Health";
+/** Readings only a worn sensor can take. An iPhone measures none of them, so on Apple Health they come from an Apple Watch. */
+const WORN_SENSOR_READINGS = new Set(["heart rate", "resting heart rate", "HRV", "sleep", "breathing rate", "skin temperature", "blood oxygen"]);
 
 /**
- * Human name for a source. Apple data is split by the device that recorded it: "Apple Watch"
- * for what the watch measured and "iPhone" only when Google names the phone. Apple data that
- * names neither stays "Apple Health", since an iPhone cannot measure heart rate or HRV.
+ * Human name for a source. Apple data is split by the device that recorded it, always via Apple
+ * Health. Google names the device only on some Apple data (the phone on steps, the watch on
+ * workouts), so data that names neither goes by what it measures: heart and sleep readings to
+ * the Apple Watch, everything else (steps, logged workouts, weight) to the iPhone it was kept on.
  */
-export function sourceName(ds: api.DataSource): string | undefined {
+export function sourceName(ds: api.DataSource, label?: string): string | undefined {
   if (isAppleSource(ds)) {
     if (isWatchSource(ds)) return ds.device?.displayName && has(ds.device.displayName, "watch") ? ds.device.displayName : "Apple Watch";
-    return isPhoneSource(ds) ? "iPhone" : APPLE_HEALTH;
+    if (isPhoneSource(ds)) return "iPhone";
+    return label && WORN_SENSOR_READINGS.has(label) ? "Apple Watch" : "iPhone";
   }
   return ds.device?.displayName || sourceLabel(ds);
 }
@@ -84,7 +86,6 @@ function kindOf(ds: api.DataSource, name: string): SourceKind {
   if (form === "WATCH" || has(name, "watch")) return "watch";
   if (form === "RING" || has(name, "ring", "oura")) return "ring";
   if (form === "PHONE" || has(name, "iphone", "phone")) return "phone";
-  if (name === APPLE_HEALTH) return "app";
   if (form === "SCALE" || has(name, "scale", "aria")) return "scale";
   if (form === "CHEST_STRAP") return "chest strap";
   if (form === "FITNESS_BAND" || has(name, "band", "fitbit", "charge", "inspire")) return "band";
@@ -93,7 +94,7 @@ function kindOf(ds: api.DataSource, name: string): SourceKind {
 
 /** The app or platform a source reached Google through, unless that is the source itself. */
 function viaOf(ds: api.DataSource, name: string): string | null {
-  if (isAppleSource(ds)) return name === APPLE_HEALTH ? null : APPLE_HEALTH;
+  if (isAppleSource(ds)) return "Apple Health";
   const app = appName(ds.application?.packageName);
   if (app && sourceKey(app) !== sourceKey(name)) return app;
   const platform = ds.platform ? (PLATFORM_NAMES[ds.platform] ?? null) : null;
@@ -129,7 +130,7 @@ const newer = (a: string | undefined, b: string) => (!a || Date.parse(b) > Date.
 /** Adds one data point's source to `found`, keyed by source name. */
 export function addPoint(found: Map<string, SourceRecord>, pt: api.DataPoint, label: string): void {
   const ds = pt.dataSource;
-  const name = ds && sourceName(ds);
+  const name = ds && sourceName(ds, label);
   const at = pointTime(pt);
   if (!ds || !name || !at || Number.isNaN(Date.parse(at))) return;
   // A clock on a device can run ahead; a future time would keep a source "fresh" for good.
