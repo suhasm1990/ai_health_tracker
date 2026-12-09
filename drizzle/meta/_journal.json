@@ -78,6 +78,13 @@
       "when": 1796716700197,
       "tag": "0010_relabel_apple_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796795583555,
+      "tag": "0011_add_settings_manual_entries_push",
+      "breakpoints": true
     }
   ]
 }
