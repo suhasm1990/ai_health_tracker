@@ -14,7 +14,7 @@ cp .env.example .env.local   # fill in values (see below)
 npm run dev                  # http://localhost:3000
 ```
 
-Other scripts: `npm run build`, `npm start`, `npm run lint`.
+Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`, `npm test` (Vitest: readiness, sleep scoring, goal parsing, safety replies, session encryption).
 
 ## Configuration (`.env.local`)
 
@@ -61,7 +61,9 @@ Other scripts: `npm run db:generate` (new migration after schema edits), `npm ru
 - **Charts**: hourly steps and heart rate, 7-day trends, sleep stages with a clinical sleep quality index.
 - **Goals and training programs** set in chat: "train me for a half marathon on April 12" builds a week-by-week plan (base, build, peak, taper) with paces from your goal time; "300k steps in November" or "run 50 miles this month" tracks a total. Progress, a daily nudge and badges update from the wearable; plans can be changed, re-levelled or stopped by asking.
 - **Habit streaks**, device list with battery and sync status, shareable snapshot card, installable PWA, light/dark theme.
-- **API Explorer** for sending requests to Google Health endpoints and inspecting raw JSON.
+- **Settings and privacy**: step goal, units, chat-history saving, a view of exactly what the app owner can see about you, and self-serve export (JSON/CSV) and delete.
+- **Offline**: installed as an app, the last loaded dashboard opens without a connection.
+- **API Explorer** (admins in `ADMIN_EMAILS` only) for sending requests to Google Health endpoints and inspecting raw JSON.
 
 ## How it works
 

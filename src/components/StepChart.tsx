@@ -1,12 +1,14 @@
 "use client";
 
-import { Calendar, Clock, Footprints } from "lucide-react";
+import { Clock, Footprints } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartEmpty, TooltipBox, type TooltipContent } from "@/components/ui/ChartTooltip";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { ViewToggle } from "@/components/ui/ViewToggle";
+import { TREND_DAYS, tickInterval, trendDays, trendOptions, type TrendView } from "@/components/ui/trendRange";
+import { useLocale } from "@/hooks/useLocale";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import type { DailyMetricSummary, IntradayStepPoint } from "@/lib/types";
 import { meanOf } from "@/lib/utils";
@@ -14,14 +16,12 @@ import { meanOf } from "@/lib/utils";
 interface StepChartProps {
   intradaySteps: IntradayStepPoint[];
   history: DailyMetricSummary[];
+  /** Up to 90 days, for the 30/90-day views. */
+  longHistory?: DailyMetricSummary[];
   stepGoal: number;
 }
 
-type View = "intraday" | "weekly";
-const VIEWS = [
-  { value: "intraday" as const, label: "Today (24h)", icon: Clock },
-  { value: "weekly" as const, label: "7-Day Trend", icon: Calendar },
-];
+type View = "intraday" | TrendView;
 const MARGIN = { top: 10, right: 10, left: -20, bottom: 0 };
 
 function StepTooltip({ active, payload, label, mode }: TooltipContent<unknown> & { mode: View }) {
@@ -36,9 +36,13 @@ function StepTooltip({ active, payload, label, mode }: TooltipContent<unknown> &
   );
 }
 
-export function StepChart({ intradaySteps, history, stepGoal }: StepChartProps) {
+export function StepChart({ intradaySteps, history: history7Days, longHistory, stepGoal }: StepChartProps) {
   const [view, setView] = useState<View>("intraday");
   const theme = useChartTheme();
+  const locale = useLocale();
+  const views = [{ value: "intraday" as View, label: "Today", icon: Clock }, ...trendOptions(longHistory)];
+  const days = view === "intraday" ? 7 : TREND_DAYS[view];
+  const history = trendDays(view === "intraday" ? "7d" : view, history7Days, longHistory, locale);
 
   const todayTotal = intradaySteps.reduce((sum, p) => sum + p.steps, 0);
   const peak = intradaySteps.reduce((max, p) => (p.steps > max.steps ? p : max), { time: "—", steps: 0 });
@@ -47,14 +51,14 @@ export function StepChart({ intradaySteps, history, stepGoal }: StepChartProps) 
 
   return (
     <Panel>
-      <PanelHeader icon={Footprints} iconClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" title="Step Activity" subtitle={view === "intraday" ? "Intraday hourly step distribution" : "7-Day historical step trend"}>
-        <ViewToggle value={view} options={VIEWS} onChange={setView} />
+      <PanelHeader icon={Footprints} iconClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" title="Step Activity" subtitle={view === "intraday" ? "Intraday hourly step distribution" : `${days}-day step trend`}>
+        <ViewToggle value={view} options={views} onChange={setView} label="Step chart range" />
       </PanelHeader>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4 mb-3 sm:mb-4 text-xs">
-        <StatTile label="Total Today" value={todayTotal.toLocaleString()} />
-        <StatTile label="Peak Hour" value={`${peak.time} (${peak.steps.toLocaleString()})`} valueClass="text-emerald-600 dark:text-emerald-400" />
-        <StatTile label="7-Day Daily Avg" value={weeklyAvg.toLocaleString()} valueClass="text-teal-600 dark:text-teal-400" className="col-span-2 sm:col-span-1" />
+        <StatTile label="Total Today" value={todayTotal.toLocaleString(locale)} />
+        <StatTile label="Peak Hour" value={`${peak.time} (${peak.steps.toLocaleString(locale)})`} valueClass="text-emerald-600 dark:text-emerald-400" />
+        <StatTile label={`${days}-Day Daily Avg`} value={weeklyAvg.toLocaleString(locale)} valueClass="text-teal-600 dark:text-teal-400" className="col-span-2 sm:col-span-1" />
       </div>
 
       <div className="h-52 sm:h-64 w-full">
@@ -73,7 +77,7 @@ export function StepChart({ intradaySteps, history, stepGoal }: StepChartProps) 
             ) : (
               <BarChart data={history} margin={MARGIN}>
                 <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
-                <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} />
+                <XAxis dataKey="label" stroke={theme.axis} fontSize={11} tickLine={false} interval={tickInterval(view)} />
                 <YAxis stroke={theme.axis} fontSize={11} tickLine={false} />
                 <Tooltip content={<StepTooltip mode={view} />} />
                 <ReferenceLine y={stepGoal} stroke="#3B82F6" strokeDasharray="4 4" label={{ value: `${Math.round(stepGoal / 1000)}k Goal`, fill: "#3B82F6", fontSize: 10, position: "right" }} />

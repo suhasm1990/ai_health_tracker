@@ -1,10 +1,10 @@
-import { gte, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import type { StoredSource } from "./dataSources";
 import { BASELINE_WINDOW_DAYS, MIN_STORED_BASELINE_DAYS } from "./baseline";
 import { dailyMetrics, users, type Db } from "./db";
 import type { UserSession } from "./session";
 import { DRIFT_WINDOW_DAYS, wellnessSignals } from "./signals";
-import { loadAllSources } from "./dataSources";
+import { loadAllSources, loadSources } from "./dataSources";
 import { SOURCE_RETIRED_DAYS, daysSince, metricsOf as sourceMetrics, silentDaysOf, type SourceKind } from "./health/dataSources";
 import { NEEDS_SIGN_IN, isSyncErrorKind, type SyncErrorKind } from "./syncErrors";
 import { isPositive, meanOf, shiftIso, todayIso } from "./utils";
@@ -641,46 +641,65 @@ export const hasSyncIssue = (u: Pick<AdminUserRow, "syncStatus" | "dataStopped" 
 
 const STATUS_ORDER: Record<HealthStatus, number> = { attention: 0, watch: 1, unknown: 2, limited: 3, ok: 4 };
 
+const USER_COLUMNS = {
+  id: users.id,
+  email: users.email,
+  displayName: users.displayName,
+  timeZone: users.timeZone,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+  lastSyncedAt: users.lastSyncedAt,
+  hasRefreshToken: sql<boolean>`${users.refreshTokenEnc} is not null`,
+  lastSyncAttemptAt: users.lastSyncAttemptAt,
+  lastSyncError: users.lastSyncError,
+  lastSyncErrorAt: users.lastSyncErrorAt,
+  lastSyncErrorDetail: users.lastSyncErrorDetail,
+};
+
+const DAY_COLUMNS = {
+  userId: dailyMetrics.userId,
+  date: dailyMetrics.date,
+  steps: dailyMetrics.steps,
+  activeZoneMinutes: dailyMetrics.activeZoneMinutes,
+  restingHeartRate: dailyMetrics.restingHeartRate,
+  heartRateVariability: dailyMetrics.heartRateVariability,
+  sleepMinutes: dailyMetrics.sleepMinutes,
+  readinessScore: dailyMetrics.readinessScore,
+  // Stored inside the day's JSON only, so older rows simply read as null.
+  respiratoryRate: sql<number | null>`(${dailyMetrics.data}->>'respiratoryRate')::real`,
+  skinTemperatureCelsius: sql<number | null>`(${dailyMetrics.data}->>'skinTemperatureCelsius')::real`,
+  skinTemperatureDeviationCelsius: sql<number | null>`(${dailyMetrics.data}->>'skinTemperatureDeviationCelsius')::real`,
+  sleepStaged: sql<boolean>`coalesce(${dailyMetrics.data}->'sleepStages' @> '[{"stage":"Deep"}]' or ${dailyMetrics.data}->'sleepStages' @> '[{"stage":"REM"}]', false)`,
+};
+
+/** One spare day so every time zone's window is fully covered. */
+const assessmentFrom = () => shiftIso(todayIso(), -(DRIFT_WINDOW_DAYS + 1));
+
+/** An unknown kind (say, written by a newer deploy) reads as a generic error rather than breaking the page. */
+const knownSyncError = <T extends { lastSyncError: string | null }>(user: T) => ({
+  ...user,
+  lastSyncError: user.lastSyncError === null || isSyncErrorKind(user.lastSyncError) ? user.lastSyncError : ("error" as const),
+});
+
+/**
+ * Exactly what the owner's admin page shows about one user, for that user's own Settings page,
+ * so nothing about them is visible to the owner that they can't see themselves.
+ */
+export async function loadUserAssessment(db: Db, userId: string): Promise<AdminUserRow | null> {
+  const [user] = await db.select(USER_COLUMNS).from(users).where(eq(users.id, userId));
+  if (!user) return null;
+  const [days, sources] = await Promise.all([
+    db.select(DAY_COLUMNS).from(dailyMetrics).where(and(eq(dailyMetrics.userId, userId), gte(dailyMetrics.date, assessmentFrom()))).orderBy(dailyMetrics.date),
+    loadSources(db, userId).catch(() => [] as StoredSource[]),
+  ]);
+  return assessUser(knownSyncError(user) as AdminUserInput, days, Date.now(), sources);
+}
+
 /** Every registered user with sync state and a status, most concerning first. */
 export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
-  // One spare day so every time zone's window is fully covered.
-  const from = shiftIso(todayIso(), -(DRIFT_WINDOW_DAYS + 1));
   const [userRows, dayRows, sourcesByUser] = await Promise.all([
-    db
-      .select({
-        id: users.id,
-        email: users.email,
-        displayName: users.displayName,
-        timeZone: users.timeZone,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-        lastSyncedAt: users.lastSyncedAt,
-        hasRefreshToken: sql<boolean>`${users.refreshTokenEnc} is not null`,
-        lastSyncAttemptAt: users.lastSyncAttemptAt,
-        lastSyncError: users.lastSyncError,
-        lastSyncErrorAt: users.lastSyncErrorAt,
-        lastSyncErrorDetail: users.lastSyncErrorDetail,
-      })
-      .from(users),
-    db
-      .select({
-        userId: dailyMetrics.userId,
-        date: dailyMetrics.date,
-        steps: dailyMetrics.steps,
-        activeZoneMinutes: dailyMetrics.activeZoneMinutes,
-        restingHeartRate: dailyMetrics.restingHeartRate,
-        heartRateVariability: dailyMetrics.heartRateVariability,
-        sleepMinutes: dailyMetrics.sleepMinutes,
-        readinessScore: dailyMetrics.readinessScore,
-        // Stored inside the day's JSON only, so older rows simply read as null.
-        respiratoryRate: sql<number | null>`(${dailyMetrics.data}->>'respiratoryRate')::real`,
-        skinTemperatureCelsius: sql<number | null>`(${dailyMetrics.data}->>'skinTemperatureCelsius')::real`,
-        skinTemperatureDeviationCelsius: sql<number | null>`(${dailyMetrics.data}->>'skinTemperatureDeviationCelsius')::real`,
-        sleepStaged: sql<boolean>`coalesce(${dailyMetrics.data}->'sleepStages' @> '[{"stage":"Deep"}]' or ${dailyMetrics.data}->'sleepStages' @> '[{"stage":"REM"}]', false)`,
-      })
-      .from(dailyMetrics)
-      .where(gte(dailyMetrics.date, from))
-      .orderBy(dailyMetrics.date),
+    db.select(USER_COLUMNS).from(users),
+    db.select(DAY_COLUMNS).from(dailyMetrics).where(gte(dailyMetrics.date, assessmentFrom())).orderBy(dailyMetrics.date),
     // Sources are extra detail; a missing table (migration not yet applied) must not break the page.
     loadAllSources(db).catch((err) => {
       console.error("Loading data sources failed:", err);
@@ -691,8 +710,7 @@ export async function loadAdminOverview(db: Db): Promise<AdminOverview> {
   const byUser = new Map<string, AdminDay[]>();
   for (const day of dayRows) byUser.set(day.userId, [...(byUser.get(day.userId) ?? []), day]);
   const rows = userRows
-    // An unknown kind (say, written by a newer deploy) reads as a generic error rather than breaking the page.
-    .map((user) => ({ ...user, lastSyncError: user.lastSyncError === null || isSyncErrorKind(user.lastSyncError) ? user.lastSyncError : ("error" as const) }))
+    .map(knownSyncError)
     .map((user) => assessUser(user, byUser.get(user.id) ?? [], Date.now(), sourcesByUser.get(user.id) ?? []))
     .sort((a, b) => STATUS_ORDER[a.healthStatus] - STATUS_ORDER[b.healthStatus] || a.email.localeCompare(b.email));
 

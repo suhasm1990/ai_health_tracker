@@ -25,6 +25,8 @@ import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import type { DailyMetricSummary, WorkoutSession } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
+import { useLocale } from "@/hooks/useLocale";
+import { displayClock } from "@/lib/locale";
 
 interface TodayActivityProps {
   workouts?: WorkoutSession[];
@@ -244,6 +246,7 @@ function getWorkoutTiles(workout: WorkoutSession, today: DailyMetricSummary): Wo
 }
 
 export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
+  const locale = useLocale();
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   const hasWorkouts = workouts.length > 0;
@@ -350,7 +353,7 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
                     <span className="flex items-center space-x-1">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       <span className="font-medium text-slate-700 dark:text-slate-300">
-                        {currentWorkout.startTime} – {currentWorkout.endTime}
+                        {displayClock(currentWorkout.startTime, locale)} – {displayClock(currentWorkout.endTime, locale)}
                       </span>
                     </span>
                     {currentWorkout.sourceDevice && (

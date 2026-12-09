@@ -70,8 +70,8 @@ function DeviceStatus({ device, onSync, isSyncing }: { device: PairedDevice; onS
       <span className="whitespace-nowrap text-[11px]" title={device.lastDataTime ? `Last data: ${device.lastDataTime}` : `Last synced: ${device.lastSyncTime}`} suppressHydrationWarning>
         {formatRelativeTime(device.lastDataTime ?? device.lastSyncTime)}
       </span>
-      <button onClick={onSync} disabled={isSyncing} title="Request device sync" aria-label={`Sync ${device.displayName}`} className="p-1 hover:text-emerald-500 dark:hover:text-emerald-400 text-slate-400 dark:text-slate-500 transition-colors">
-        <RefreshCw className={`w-3 h-3 ${isSyncing ? "animate-spin text-emerald-500 dark:text-emerald-400" : ""}`} />
+      <button onClick={onSync} disabled={isSyncing} title="Request device sync" aria-label={`Sync ${device.displayName}`} className="touch-target p-1.5 rounded-lg hover:text-emerald-500 dark:hover:text-emerald-400 text-slate-400 dark:text-slate-500 transition-colors">
+        <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-emerald-500 dark:text-emerald-400" : ""}`} />
       </button>
     </div>
   );

@@ -70,7 +70,7 @@ export function PwaInstallBanner() {
             <Smartphone className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h4 className="text-xs font-bold tracking-tight">Install AI Health Tracker</h4>
+            <h4 className="text-xs font-bold tracking-tight">Add to home screen</h4>
             <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
               {isIOS ? (
                 <>
@@ -78,13 +78,13 @@ export function PwaInstallBanner() {
                   <strong className="text-white">Add to Home Screen</strong>.
                 </>
               ) : (
-                "Add to your home screen for quick 1-tap access."
+                "Add it to your home screen for quick access. Your latest data stays viewable offline."
               )}
             </p>
             {!isIOS && installEvent && (
               <button onClick={install} className="mt-2.5 inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-semibold shadow transition-all">
                 <Download className="w-3.5 h-3.5" />
-                <span>Install Now</span>
+                <span>Add</span>
               </button>
             )}
           </div>

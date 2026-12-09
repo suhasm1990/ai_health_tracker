@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { GoalsPayload } from "@/lib/goals/types";
 import { clientLocale } from "@/lib/utils";
 
-function goalsUrl(extra: Record<string, string> = {}): string {
+export function goalsUrl(extra: Record<string, string> = {}): string {
   const { clientDate, tz } = clientLocale();
   const params = new URLSearchParams({ clientDate, ...extra });
   if (tz) params.set("tz", tz);

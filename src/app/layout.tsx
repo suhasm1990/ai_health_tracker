@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { THEME_STORAGE_KEY } from "@/lib/constants";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { ThemeProvider } from "@/lib/theme";
 
 export const viewport: Viewport = {
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     "Intelligent health, sleep, and fitness telemetry dashboard powered by Google Health API, Fitbit, and connected wearables.",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "AI Health Tracker" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/icon-192.png" },
 };
 
 /** Applies the stored theme before first paint to avoid a light/dark flash. */
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased min-h-screen selection:bg-emerald-500 selection:text-white transition-colors duration-200">
         <ThemeProvider>{children}</ThemeProvider>
+        <ServiceWorker />
       </body>
     </html>
   );

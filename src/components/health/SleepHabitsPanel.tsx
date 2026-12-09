@@ -8,12 +8,15 @@ import { GOALS } from "@/lib/constants";
 import { humanMinutes } from "@/lib/coach/dayPlan";
 import { sleepHabits } from "@/lib/sleepHabits";
 import type { DailyMetricSummary } from "@/lib/types";
+import { useLocale } from "@/hooks/useLocale";
+import { displayClock } from "@/lib/locale";
 
 const consistencyWord = (s: number) => (s >= 85 ? "Very regular" : s >= 70 ? "Fairly regular" : s >= 50 ? "Irregular" : "Very irregular");
 
 /** Bed and wake regularity plus a week of sleep debt. */
 export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] }) {
   const habits = useMemo(() => sleepHabits(history), [history]);
+  const locale = useLocale();
   const maxMinutes = Math.max(GOALS.sleepMinutes + 60, ...habits.nights.map((n) => n.minutes));
   const goalPct = (GOALS.sleepMinutes / maxMinutes) * 100;
 
@@ -30,14 +33,14 @@ export function SleepHabitsPanel({ history }: { history: DailyMetricSummary[] })
             {habits.typicalBedtime && (
               <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                 <BedDouble className="w-3.5 h-3.5 text-indigo-500" />
-                Bed ~{habits.typicalBedtime}
+                Bed ~{displayClock(habits.typicalBedtime, locale)}
                 {habits.bedtimeSpreadMin !== null && <span className="text-slate-400 dark:text-slate-500">± {habits.bedtimeSpreadMin} min</span>}
               </div>
             )}
             {habits.typicalWake && (
               <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                 <AlarmClock className="w-3.5 h-3.5 text-amber-500" />
-                Up ~{habits.typicalWake}
+                Up ~{displayClock(habits.typicalWake, locale)}
                 {habits.wakeSpreadMin !== null && <span className="text-slate-400 dark:text-slate-500">± {habits.wakeSpreadMin} min</span>}
               </div>
             )}

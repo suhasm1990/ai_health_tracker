@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const CONTACT_EMAIL = "suhu.90@gmail.com";
-const EFFECTIVE_DATE = "November 13, 2026";
+const EFFECTIVE_DATE = "December 9, 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -54,7 +54,7 @@ export default function PrivacyPage() {
           <li><strong>Your Google profile:</strong> name, email address and profile photo.</li>
           <li>
             <strong>Your Google Health data, read-only:</strong> activity and fitness (such as steps, distance, calories and workouts),
-            health metrics (such as heart rate, heart rate variability, breathing rate, skin temperature, blood oxygen, weight and height), sleep, nutrition, and
+            health metrics (such as heart rate, heart rate variability, breathing rate, skin temperature, blood oxygen, weight and height), sleep, and
             settings including your connected devices. This can include data synced into Google Health from other apps, such as Apple Health.
           </li>
         </ul>
@@ -79,7 +79,8 @@ export default function PrivacyPage() {
             To let the app owner check that everyone&apos;s sync is working and spot possible concerns. The owner can see your name,
             email, when you joined, when your data last synced, and automated flags such as &ldquo;resting heart rate above your
             usual&rdquo;, &ldquo;short sleep on recent nights&rdquo;, &ldquo;possible illness pattern&rdquo; or a change over the
-            last 3 months, and which kinds of readings your device sends (for example, whether HRV arrives).
+            last 3 months, and which kinds of readings your device sends (for example, whether HRV arrives). You can see exactly what
+            the owner sees about you, including your current flags, on the <Link className={LINK} href="/settings">Settings</Link> page.
           </li>
         </ul>
         <p>
@@ -94,11 +95,15 @@ export default function PrivacyPage() {
           <li>Daily health summaries and workouts, starting with up to 30 days before you join and continuing nightly.</li>
           <li>The Google sign-in token used for nightly sync, encrypted.</li>
           <li>Facts you ask the AI coach to remember (for example an injury or your schedule) and habits you log in the journal. You can see and delete saved facts on the Today tab, and untick logged habits.</li>
-          <li>An encrypted sign-in cookie in your browser. The app also remembers your theme, whether you dismissed the install banner, and your recent coach conversation, on your device only. Clearing the chat removes it.</li>
+          <li>
+            An encrypted sign-in cookie in your browser. On your device only, the app also remembers your theme, your display
+            settings, whether you dismissed the install banner, a copy of your latest dashboard for offline use (removed when you sign
+            out), and your recent coach conversation. Saved conversations expire after 7 days; you can turn saving off in Settings or
+            in the coach panel, and clearing the chat removes it.
+          </li>
         </ul>
         <p>
-          The app runs on Vercel, and data is stored in a hosted PostgreSQL database. Stored data is kept until you ask for it to be
-          deleted.
+          The app runs on Vercel, and data is stored in a hosted PostgreSQL database. Stored data is kept until you delete it.
         </p>
       </Section>
 
@@ -129,9 +134,14 @@ export default function PrivacyPage() {
             . Nightly sync stops immediately.
           </li>
           <li>
-            <strong>Delete your data:</strong> email {contact}, and your profile, stored health data and sign-in token will be deleted.
+            <strong>Get a copy:</strong> download everything stored about you as JSON, or your daily metrics as CSV, from{" "}
+            <Link className={LINK} href="/settings">Settings</Link>.
           </li>
-          <li><strong>Get a copy:</strong> email {contact} for a copy of what is stored about you.</li>
+          <li>
+            <strong>Delete your data:</strong> use &ldquo;Delete my data&rdquo; in <Link className={LINK} href="/settings">Settings</Link>.
+            It deletes your profile, stored health data, goals, journal, saved facts and sign-in token straight away, revokes the
+            app&apos;s Google access and signs you out. You can also email {contact}.
+          </li>
         </ul>
       </Section>
 

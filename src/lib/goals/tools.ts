@@ -9,8 +9,8 @@ import { replan, type PlanChanges } from "./replan";
 import type { ActivityGoal, DistanceUnit, Goal, GoalMetric, GoalView, PlanInput, ProgramGoal, RaceDistance } from "./types";
 import { METRIC_INFO, RACE_KM, RACE_LABEL, daysBetween, formatDistance, formatLongDate, formatMetric, formatPace, formatTime, fromUnit, parseTime, predictTime } from "./units";
 
-const RACES: RaceDistance[] = ["5k", "10k", "half", "marathon"];
-const METRICS: GoalMetric[] = ["steps", "distance", "walk_distance", "run_distance", "active_minutes", "workouts", "runs"];
+export const RACES: RaceDistance[] = ["5k", "10k", "half", "marathon"];
+export const METRICS: GoalMetric[] = ["steps", "distance", "walk_distance", "run_distance", "active_minutes", "workouts", "runs"];
 const MAX_GOAL_DAYS = 366;
 /** A plan may be backdated a little ("I actually started last Monday"), not rewritten into the past. */
 const MAX_BACKDATE_DAYS = 60;

@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, Check, Copy, Database, Play, Terminal, X } from "lucide-react";
+import { useDialog } from "@/hooks/useDialog";
 import { useState } from "react";
 import { isoToCivil, shiftIso, todayIso } from "@/lib/utils";
 
@@ -55,7 +56,7 @@ const PRESETS: Preset[] = [
   { name: "List Paired Devices (Requires settings scope)", method: "GET", endpoint: "/users/me/pairedDevices" },
 ];
 
-const INPUT = "bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-cyan-500";
+const INPUT = "bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs focus:border-cyan-500";
 
 export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
   const [endpoint, setEndpoint] = useState(PRESETS[0].endpoint);
@@ -97,6 +98,8 @@ export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
     }
   };
 
+  const dialogRef = useDialog<HTMLDivElement>(true, onClose);
+
   const copyResponse = async () => {
     if (!response) return;
     try {
@@ -109,7 +112,7 @@ export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="api-tester-title">
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="api-tester-title">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] transition-colors duration-200">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
@@ -160,7 +163,7 @@ export function ApiTester({ onClose, apiVersion }: ApiTesterProps) {
             </select>
             <div className={`flex-1 flex items-center rounded-xl px-3 py-2 ${INPUT}`}>
               <span className="text-slate-500">https://health.googleapis.com/{apiVersion}</span>
-              <input type="text" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} aria-label="Endpoint path" className="flex-1 bg-transparent border-none font-mono text-xs focus:outline-none ml-1 placeholder:text-slate-400 dark:placeholder:text-slate-600" placeholder="/users/me/pairedDevices" />
+              <input type="text" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} aria-label="Endpoint path" className="flex-1 bg-transparent border-none font-mono text-xs ml-1 placeholder:text-slate-400 dark:placeholder:text-slate-600" placeholder="/users/me/pairedDevices" />
             </div>
             <button onClick={sendRequest} disabled={loading} className="flex items-center space-x-1.5 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl font-semibold shadow-md shadow-cyan-950/20 dark:shadow-cyan-950/40 transition-all text-xs shrink-0">
               <Play className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />

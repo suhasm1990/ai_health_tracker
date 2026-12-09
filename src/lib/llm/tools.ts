@@ -222,8 +222,8 @@ const handlers: Record<string, ToolHandler> = {
     const payload = await metricsFor(ctx);
     const { today: t, history7Days, baseline, todayWorkouts = [] } = payload;
     const readiness = calculateReadiness(t, history7Days, baseline);
-    const factor = (f: { score: number; max: number; valueFormatted: string; status: string }) =>
-      `${f.score}/${f.max} (${f.valueFormatted} - ${f.status})`;
+    const factor = (f: { score: number; max: number; valueFormatted: string; status: string; measured: boolean }) =>
+      f.measured ? `${f.score}/${f.max} (${f.valueFormatted} - ${f.status})` : `not measured (${f.status})`;
     return {
       data: {
         date: t.date,
@@ -257,7 +257,9 @@ const handlers: Record<string, ToolHandler> = {
           steps: baseline.steps,
         },
         readiness: {
-          score: readiness.score,
+          // Null when last night's sleep or heart readings are missing: say so instead of quoting a number.
+          score: readiness.sufficient ? readiness.score : null,
+          enoughData: readiness.sufficient,
           tier: readiness.tier.label,
           subtitle: readiness.tier.subtitle,
           clinicalGuidance: readiness.tier.guidance,
@@ -285,7 +287,7 @@ const handlers: Record<string, ToolHandler> = {
         name: "get_today_health_summary",
         label: "Queried Today's Health Summary",
         args,
-        resultSummary: `${readiness.score}/100 Readiness (${readiness.tier.label}), ${t.steps.toLocaleString()} steps, ${withUnit(t.restingHeartRate, "bpm")} resting HR, ${formatDuration(t.sleepDurationMinutes)} sleep${todayWorkouts.length ? `, workout: ${todayWorkouts[0].activityType} (${formatDuration(todayWorkouts[0].durationMinutes)}, peak ${todayWorkouts[0].peakHeartRate} bpm)` : ""}`,
+        resultSummary: `${readiness.sufficient ? `${readiness.score}/100 Readiness` : "Readiness: not enough data"} (${readiness.tier.label}), ${t.steps.toLocaleString()} steps, ${withUnit(t.restingHeartRate, "bpm")} resting HR, ${formatDuration(t.sleepDurationMinutes)} sleep${todayWorkouts.length ? `, workout: ${todayWorkouts[0].activityType} (${formatDuration(todayWorkouts[0].durationMinutes)}, peak ${todayWorkouts[0].peakHeartRate} bpm)` : ""}`,
       },
     };
   },

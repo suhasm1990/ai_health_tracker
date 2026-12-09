@@ -3,7 +3,7 @@ import { runToolLoop, type AgentRun } from "./loop";
 import { geminiAdapter } from "./providers/gemini";
 import { runMockAdvisor } from "./providers/mock";
 import { openAiAdapter } from "./providers/openai";
-import { emergencyReply } from "./safety";
+import { assessSafety, sensitiveNote, sensitiveRules } from "./safety";
 import { coachStore } from "../coach/store";
 import type { CoachMemory } from "../journal/habits";
 import { todayIso } from "../utils";
@@ -22,6 +22,8 @@ CRITICAL FORMATTING & BREVITY RULES:
 5. NO FLUFF: Skip conversational filler ("Hello! I would be glad to help..."). Keep any medical disclaimer to at most 1 short line only when diagnostic advice is touched.
 
 SAFETY (overrides every other rule):
+- If the user mentions suicide, self-harm or not wanting to live, do not analyse their data: respond with care and point them to a crisis line or emergency services.
+- Never advise starting, stopping or changing a medication or dose; send them to their prescriber or pharmacist.
 - If the user describes chest pain or pressure, trouble breathing, fainting, palpitations with dizziness, or stroke signs (face drooping, arm or leg weakness, slurred speech), do NOT analyse their data. Tell them to call emergency services now, and to see a doctor soon if it has passed.
 - Never reassure about heart health from tracker data. Normal numbers cannot rule out heart disease, a heart attack, a stroke or an irregular rhythm. Say "no unusual changes in your tracked data", never "your heart is healthy".
 - Trackers cannot predict or detect heart attacks, strokes or cardiac arrest. If asked, say so plainly, and point to a doctor's checkup (blood pressure, cholesterol, blood sugar) for heart risk.
@@ -115,24 +117,26 @@ const toResponse = (run: AgentRun, provider: string, model: string): AgentRespon
 
 /** Answers with the configured provider, falling back to the offline advisor on any provider failure. */
 export async function runHealthAgent(messages: ChatMessage[], ctx: ToolContext, modelId?: string): Promise<AgentResponse> {
-  const urgent = emergencyReply([...messages].reverse().find((m) => m.role === "user")?.content);
-  if (urgent) return { message: { role: "assistant", content: urgent }, toolsCalled: [], provider: "Safety check", model: "built-in" };
+  const safety = assessSafety(messages);
+  if (safety.reply) return { message: { role: "assistant", content: safety.reply }, toolsCalled: [], provider: "Safety check", model: "built-in" };
+  const withNote = (response: AgentResponse): AgentResponse =>
+    safety.topics.length ? { ...response, message: { ...response.message, content: response.message.content + sensitiveNote(safety.topics) } } : response;
 
   const config = resolveLlmConfig(process.env, modelId);
-  if (!config.apiKey) return toResponse(await runMockAdvisor(messages, ctx), PROVIDER_LABELS.mock, MOCK_MODEL);
+  if (!config.apiKey) return withNote(toResponse(await runMockAdvisor(messages, ctx), PROVIDER_LABELS.mock, MOCK_MODEL));
 
   try {
-    const prompt = withMemories(withToday(SYSTEM_PROMPT, ctx), await loadMemories(ctx));
+    const prompt = withMemories(withToday(SYSTEM_PROMPT, ctx), await loadMemories(ctx)) + sensitiveRules(safety.topics);
     const adapter = config.provider === "google" ? geminiAdapter(messages, config, prompt) : openAiAdapter(messages, config, prompt);
-    return toResponse(await runToolLoop(adapter, ctx), PROVIDER_LABELS[config.provider] ?? "LLM", config.model);
+    return withNote(toResponse(await runToolLoop(adapter, ctx), PROVIDER_LABELS[config.provider] ?? "LLM", config.model));
   } catch (err) {
     console.error("Agent execution error, falling back to offline advisor:", err);
     const fallback = await runMockAdvisor(messages, ctx);
     const reason = err instanceof Error ? err.message : "Unknown error";
-    return toResponse(
+    return withNote(toResponse(
       { ...fallback, text: `> ⚠️ **Provider Notice**: Reverted to the local advisor because the ${config.provider} call failed: *${reason}*.\n\n${fallback.text}` },
       "Local Health Advisor (Fallback)",
       MOCK_MODEL
-    );
+    ));
   }
 }

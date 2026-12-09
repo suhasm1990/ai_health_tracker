@@ -1,6 +1,7 @@
 import { getAuthState } from "@/lib/auth";
 import { guestId } from "@/lib/goals/guest";
 import { loadGoals, setSessionSkipped } from "@/lib/goals/service";
+import { goalHandlers } from "@/lib/goals/tools";
 import { goalStore } from "@/lib/goals/store";
 import { errorResponse, json } from "@/lib/http";
 import { isValidIsoDate } from "@/lib/utils";
@@ -52,5 +53,33 @@ export async function PATCH(request: Request) {
     return result.ok ? json({ saved: true, skipped: body.skipped, date }) : json({ error: result.error }, result.status);
   } catch (err) {
     return errorResponse(err, "Failed to update the session");
+  }
+}
+
+/**
+ * Creates a goal from the form, the same way the coach does in chat:
+ * `{ kind: "activity", metric, target, startDate, endDate, unit?, title? }` or
+ * `{ kind: "program", raceName, raceDate, distance, goalTime?, unit? }`.
+ */
+export async function POST(request: Request) {
+  const url = new URL(request.url);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const handler = body?.kind === "activity" ? goalHandlers.create_activity_goal : body?.kind === "program" ? goalHandlers.create_training_plan : null;
+  if (!body || !handler) return json({ error: 'Send kind "activity" or "program"' }, 400);
+  // Only the fields the form sends; strings capped so a request can't store anything large.
+  const args = Object.fromEntries(
+    Object.entries(body)
+      .filter(([k]) => k !== "kind")
+      .map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 120) : v])
+      .filter(([, v]) => typeof v === "string" || typeof v === "number")
+  );
+  const clientDate = url.searchParams.get("clientDate");
+  try {
+    const ctx = { state: await getAuthState(), clientDate: isValidIsoDate(clientDate) ? clientDate : undefined, clientTz: tzParam(url), guestId: await guestId() };
+    const result = await handler(args, ctx);
+    const data = result.data as { saved?: boolean; error?: string };
+    return data.saved ? json({ saved: true, summary: result.summary.resultSummary }) : json({ error: data.error ?? "Could not save the goal" }, 400);
+  } catch (err) {
+    return errorResponse(err, "Failed to create the goal");
   }
 }

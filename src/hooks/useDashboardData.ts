@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { recentBaseline } from "@/lib/baseline";
 import type { AuthStatus, HealthMetricsPayload, PairedDevice } from "@/lib/types";
 import { clientLocale, emptyDay, todayIso } from "@/lib/utils";
+
+export interface Notice {
+  kind: "success" | "error";
+  text: string;
+  /** Errors that need the user to sign in again stay up and offer a Reconnect link. */
+  reconnect?: boolean;
+}
 
 export interface DashboardInitial {
   authStatus: AuthStatus;
@@ -11,15 +18,22 @@ export interface DashboardInitial {
   /** null when the server could not render metrics (live mode needs the client's date and timezone). */
   metrics: HealthMetricsPayload | null;
   /** A one-time message decided on the server, e.g. the OAuth redirect result. */
-  notice?: string | null;
+  notice?: Notice | null;
 }
 
-const TOAST_MS = 4000;
+const SUCCESS_MS = 4000;
+const ERROR_MS = 10_000;
+/** Returning to the tab refetches when the data is older than this. */
+const STALE_ON_FOCUS_MS = 5 * 60 * 1000;
+
+let offlineListener: (() => void) | null = null;
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  // The service worker answered from its offline copy: say so instead of passing it off as live.
+  if (res.headers.get("X-From-Offline-Cache")) offlineListener?.();
   return data as T;
 }
 
@@ -54,28 +68,51 @@ export function useDashboardData(initial: DashboardInitial) {
   const [devices, setDevices] = useState(initial.devices);
   const [metrics, setMetrics] = useState(initial.metrics);
   const [isRefreshing, setRefreshing] = useState(initial.metrics === null);
-  const [toast, setToast] = useState<string | null>(initial.notice ?? null);
+  const [toast, setToast] = useState<Notice | null>(initial.notice ?? null);
+  /** When metrics last arrived from the server; shown in the header and used to revalidate on focus. */
+  const [loadedAt, setLoadedAt] = useState<number | null>(() => (initial.metrics ? Date.now() : null));
+  const loadedAtRef = useRef(loadedAt);
+  useEffect(() => {
+    loadedAtRef.current = loadedAt;
+  }, [loadedAt]);
+
+  useEffect(() => {
+    offlineListener = () => setToast({ kind: "error", text: "You're offline. Showing the last data saved on this device." });
+    return () => {
+      offlineListener = null;
+    };
+  }, []);
+
+  const applyMetrics = useCallback((payload: HealthMetricsPayload) => {
+    setMetrics(payload);
+    setLoadedAt(Date.now());
+  }, []);
 
   /** Surfaces a failure; a 401 means the Google session died, so drop the stale profile and show "Connect Google". */
   const reportError = useCallback((err: unknown) => {
-    if (isUnauthorized(err)) setAuthStatus((prev) => ({ ...prev, isAuthenticated: false, user: undefined, scopesGranted: [] }));
-    setToast(errorMessage(err));
+    const unauthorized = isUnauthorized(err);
+    if (unauthorized) setAuthStatus((prev) => ({ ...prev, isAuthenticated: false, user: undefined, scopesGranted: [] }));
+    setToast(
+      unauthorized
+        ? { kind: "error", text: "Your Google session has ended, so this data may be out of date.", reconnect: true }
+        : { kind: "error", text: errorMessage(err) }
+    );
   }, []);
 
-  // Every toast dismisses itself.
+  // Successes dismiss quickly, errors stay longer, and a sign-in problem stays until it is dealt with.
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    if (!toast || toast.reconnect) return;
+    const timer = setTimeout(() => setToast(null), toast.kind === "error" ? ERROR_MS : SUCCESS_MS);
     return () => clearTimeout(timer);
   }, [toast]);
 
   const loadMetrics = useCallback(
     (force = false) =>
-      fetchMetrics(force).then(setMetrics, (err: unknown) => {
+      fetchMetrics(force).then(applyMetrics, (err: unknown) => {
         setMetrics((prev) => prev ?? emptyPayload()); // never leave the dashboard in a skeleton state
         throw err;
       }),
-    []
+    [applyMetrics]
   );
 
   const loadDevices = useCallback(async (force = false) => {
@@ -88,7 +125,7 @@ export function useDashboardData(initial: DashboardInitial) {
     setRefreshing(true);
     try {
       await task();
-      if (successMessage) setToast(successMessage);
+      if (successMessage) setToast({ kind: "success", text: successMessage });
     } catch (err) {
       reportError(err);
     } finally {
@@ -119,7 +156,7 @@ export function useDashboardData(initial: DashboardInitial) {
     if (window.location.search) window.history.replaceState({}, "", "/");
     if (initial.metrics) return;
     fetchMetrics(false)
-      .then(setMetrics, (err: unknown) => {
+      .then(applyMetrics, (err: unknown) => {
         setMetrics(emptyPayload());
         reportError(err);
       })
@@ -127,8 +164,22 @@ export function useDashboardData(initial: DashboardInitial) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs once on mount
   }, []);
 
+  // Coming back to the tab after a while: quietly fetch fresh numbers (live mode only; demo data never changes).
+  useEffect(() => {
+    if (authStatus.isDemo) return;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const at = loadedAtRef.current;
+      if (at !== null && Date.now() - at < STALE_ON_FOCUS_MS) return;
+      fetchMetrics(false).then(applyMetrics, reportError);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [authStatus.isDemo, applyMetrics, reportError]);
+
   return {
     authStatus,
+    loadedAt,
     devices,
     metrics: metrics ?? emptyPayload(),
     isInitialLoading: metrics === null,
