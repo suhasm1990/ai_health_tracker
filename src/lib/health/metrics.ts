@@ -210,7 +210,8 @@ function buildDay(src: DaySources, iso: string, today: string, lookup: Lookup = 
   const zones = activeZones(src.azm.get(iso));
   const daySteps = Number(src.steps.get(iso)?.steps?.countSum ?? 0);
   const mm = Number(src.distance.get(iso)?.distance?.millimetersSum ?? 0);
-  const night = lookup(src.sleepByDate, iso);
+  // Sleep never falls back: a night without the watch is shown as missing, not as an earlier night.
+  const night = src.sleepByDate.get(iso);
   const skinTemp = lookup(src.skinTempByDate, iso);
   return {
     ...emptyDay(iso, dayLabel(iso, today)),
@@ -358,10 +359,10 @@ async function loadLiveMetrics(
   const todayWorkouts = parseWorkouts(exercise?.dataPoints ?? [], today, timeZone, intradayHeartRate);
 
   /**
-   * Readings (heart rate, sleep, HRV) may fall back to the most recent recorded day
-   * when today has none yet; the dates used are collected so the UI can say so.
-   * Daily accumulators (steps, calories, distance, floors, active minutes) never
-   * fall back: before a sync, today's true value is zero.
+   * Readings (heart rate, HRV, breathing rate, skin temperature) may fall back to the most
+   * recent recorded day when today has none yet; the dates used are collected so the UI can say so.
+   * Sleep and the daily accumulators (steps, calories, distance, floors, active minutes) never
+   * fall back: a night without the watch has no sleep, and before a sync today's true total is zero.
    */
   const fallbackDates: string[] = [];
   const withFallback: Lookup = (index, iso) => {

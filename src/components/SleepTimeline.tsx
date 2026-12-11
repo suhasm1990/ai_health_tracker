@@ -14,7 +14,7 @@ import { useChartTheme } from "@/hooks/useChartTheme";
 import { SLEEP_STAGE_COLORS } from "@/lib/constants";
 import { usePreferences } from "@/lib/preferences";
 import type { DailyMetricSummary, SleepStage } from "@/lib/types";
-import { formatDuration, meanOf, restorativeMinutes, stageMinutes } from "@/lib/utils";
+import { formatDuration, formatShortDate, latestNightBefore, meanOf, restorativeMinutes, stageMinutes } from "@/lib/utils";
 
 interface SleepTimelineProps {
   today: DailyMetricSummary;
@@ -41,6 +41,20 @@ function scoreRating(score: number) {
 }
 
 const hours = (minutes: number) => Number((minutes / 60).toFixed(1));
+
+function NoSleepLastNight({ earlier, locale }: { earlier: DailyMetricSummary | null; locale: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-sm">
+      <p className="font-semibold text-slate-800 dark:text-slate-100">No sleep recorded last night</p>
+      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+        {earlier
+          ? <>Your most recent night was {formatShortDate(earlier.date, locale)}: {formatDuration(earlier.sleepDurationMinutes)}{earlier.sleepStartTime && earlier.sleepEndTime ? `, ${displayClock(earlier.sleepStartTime, locale)} – ${displayClock(earlier.sleepEndTime, locale)}` : ""}. </>
+          : null}
+        Wear your watch to bed and sync in the morning. If it was on, sync now and refresh.
+      </p>
+    </div>
+  );
+}
 
 interface WeeklyPoint {
   label: string;
@@ -109,6 +123,8 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
     Awake: hours(stageMinutes(day.sleepStages, "Awake")),
   }));
 
+  const noSleepLastNight = view === "today" && duration === 0;
+  const earlierNight = noSleepLastNight ? latestNightBefore(today.date, longHistory ?? history7Days) : null;
   const active = view === "today" ? { score: `Score: ${today.sleepScore}`, rating } : { score: `${days}-day avg score: ${weeklyAvgScore}`, rating: weeklyRating };
   const tileIcon = { size: "lg" as const };
 
@@ -116,15 +132,17 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
     <Panel>
       <PanelHeader icon={Moon} iconClass="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" title="Sleep & Recovery" subtitle={view === "today" ? "Sleep stages & architecture analysis" : `${days}-day sleep duration, score and restorative sleep`}>
         <ViewToggle value={view} options={views} onChange={setView} activeClass="bg-indigo-600" label="Sleep chart range" />
-        <div className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${active.rating.color}`}>
+        {!noSleepLastNight && <div className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${active.rating.color}`}>
           <Sparkles className="w-3.5 h-3.5" />
           <span>
             {active.score} • {active.rating.label}
           </span>
-        </div>
+        </div>}
       </PanelHeader>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3 sm:mb-4 text-xs">
+      {noSleepLastNight && <NoSleepLastNight earlier={earlierNight} locale={locale} />}
+
+      {!noSleepLastNight && <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3 sm:mb-4 text-xs">
         {view === "today" ? (
           <>
             <StatTile {...tileIcon} icon={Clock} iconClass="text-indigo-500 dark:text-indigo-400" label="Total Sleep Time" value={formatDuration(duration)} sub={today.sleepStartTime && today.sleepEndTime ? `${displayClock(today.sleepStartTime, locale)} – ${displayClock(today.sleepEndTime, locale)}` : `Target: ${formatDuration(sleepGoal)}`} />
@@ -140,10 +158,10 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
             <StatTile {...tileIcon} icon={Zap} iconClass="text-purple-500 dark:text-purple-400" label="Restorative Deep + REM" valueClass="text-purple-600 dark:text-purple-400" value={`${weeklyRestorativePct}% Avg`} sub="Deep & REM sleep proportion" />
           </>
         )}
-      </div>
+      </div>}
 
       {view === "today" ? (
-        today.sleepStages.length === 0 ? (
+        noSleepLastNight ? null : today.sleepStages.length === 0 ? (
           <div className="h-24">
             <ChartEmpty message="No sleep session recorded for last night." />
           </div>

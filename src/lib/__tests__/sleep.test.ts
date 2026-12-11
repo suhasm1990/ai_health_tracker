@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateSleepQualityIndex } from "../health/sleep";
+import { emptyDay, latestNightBefore } from "../utils";
 
 const night = (asleep: number, inBed: number, deep: number, rem: number, awake = 0) => ({
   minutesAsleep: asleep,
@@ -39,5 +40,20 @@ describe("calculateSleepQualityIndex", () => {
       expect(s).toBeGreaterThanOrEqual(20);
       expect(s).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe("latestNightBefore", () => {
+  const day = (date: string, minutes: number) => ({ ...emptyDay(date, date), sleepDurationMinutes: minutes });
+
+  it("points to the newest earlier night with sleep, skipping nights without the watch", () => {
+    const days = [day("2026-12-08", 420), day("2026-12-09", 477), day("2026-12-10", 0)];
+    expect(latestNightBefore("2026-12-10", days)?.date).toBe("2026-12-09");
+    expect(latestNightBefore("2026-12-11", days)?.date).toBe("2026-12-09");
+  });
+
+  it("never returns today itself, and is null with no earlier sleep", () => {
+    expect(latestNightBefore("2026-12-10", [day("2026-12-10", 450)])).toBeNull();
+    expect(latestNightBefore("2026-12-10", [])).toBeNull();
   });
 });
