@@ -161,9 +161,10 @@ export async function runMockAdvisor(messages: ChatMessage[], ctx: ToolContext):
       run: async () => {
         const s = await call("get_sleep_analysis");
         const good = s.sleepScore >= 80;
+        if (!s.lastNightRecorded && !s.nightFrom) return { toolsCalled, text: "No sleep recorded last night, and none in the last few days. Wear your watch to bed and sync in the morning." };
         return {
           toolsCalled,
-          text: `**Sleep Score**: **${s.sleepScore}/100** (${s.rating}) • **Duration**: **${s.durationFormatted}**
+          text: `${s.lastNightRecorded ? "" : `No sleep recorded last night. Your most recent night (${s.nightFrom}):\n\n`}**Sleep Score**: **${s.sleepScore}/100** (${s.rating}) • **Duration**: **${s.durationFormatted}**
 
 - **Stages**: **Deep**: ${s.stageHighlights.deep} • **REM**: ${s.stageHighlights.rem} • **Light**: ${s.stageHighlights.light} • **Awake**: ${s.stageHighlights.awake}
 - **Assessment**: ${good ? "Solid physical & cognitive recovery. Maintain a consistent wake time within ±30 mins." : "Recovery is below optimal. Shift bedtime 30 mins earlier to hit 7.5+ hours."}

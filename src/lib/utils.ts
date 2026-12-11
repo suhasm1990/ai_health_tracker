@@ -90,6 +90,11 @@ export function formatShortDate(iso: string, locale?: string): string {
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** The newest day before `iso` with recorded sleep: the night to point to when last night has none. */
+export function latestNightBefore(iso: string, days: DailyMetricSummary[]): DailyMetricSummary | null {
+  return days.filter((d) => d.date < iso && d.sleepDurationMinutes > 0).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+}
+
 /** ISO dates for the last `count` days ending at `endIso`, oldest first. */
 export const lastDays = (endIso: string, count: number): string[] =>
   Array.from({ length: count }, (_, i) => shiftIso(endIso, i - (count - 1)));

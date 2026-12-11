@@ -13,7 +13,7 @@ import { loadTrendData, type TrendDay } from "../history";
 import { calculateReadiness } from "../readiness";
 import { DRIFT_WINDOW_DAYS, wellnessSignals } from "../signals";
 import type { HealthMetricsPayload } from "../types";
-import { civilInZone, formatDuration, formatShortDate, meanOf, shiftIso, todayIso, withUnit } from "../utils";
+import { civilInZone, formatDuration, formatShortDate, latestNightBefore, meanOf, shiftIso, todayIso, withUnit } from "../utils";
 import type { ToolDefinition, ToolExecutionSummary } from "./types";
 
 export const HEALTH_TOOLS: ToolDefinition[] = [
@@ -118,7 +118,7 @@ function dataContext(payload: HealthMetricsPayload, ctx: ToolContext) {
     dayInProgress: "Steps, calories, distance and active minutes are running totals for today so far, not a full day.",
     syncedToday: payload.freshness.syncedToday,
     readingsFromEarlierDay: payload.freshness.fallbackDate
-      ? `No sleep/heart/HRV reading for today yet; those values are from ${payload.freshness.fallbackDate}.`
+      ? `No heart/HRV reading for today yet; those values are from ${payload.freshness.fallbackDate}. Sleep is never carried over: 0 sleep means none was recorded last night.`
       : null,
   };
 }
@@ -294,7 +294,10 @@ const handlers: Record<string, ToolHandler> = {
 
   async get_sleep_analysis(args, ctx) {
     const payload = await metricsFor(ctx);
-    const { today: t } = payload;
+    const { today } = payload;
+    // Sleep never carries over: with no night recorded today, analyse the most recent night and say whose it is.
+    const lastNightRecorded = today.sleepDurationMinutes > 0;
+    const t = lastNightRecorded ? today : (latestNightBefore(today.date, payload.history ?? payload.history7Days) ?? today);
     const highlight = (stage: string) => {
       const s = t.sleepStages.find((x) => x.stage === stage);
       return s ? `${s.percentage}% (${s.durationMinutes}m)` : "N/A";
@@ -303,8 +306,14 @@ const handlers: Record<string, ToolHandler> = {
     const rating = sleepRating(t.sleepScore);
     return {
       data: {
-        date: t.date,
-        nightFrom: payload.freshness.fallbackDate ?? t.date,
+        date: today.date,
+        lastNightRecorded,
+        nightFrom: t.sleepDurationMinutes > 0 ? t.date : null,
+        ...(!lastNightRecorded && {
+          note: t.sleepDurationMinutes > 0
+            ? `No sleep was recorded last night (watch not worn or not synced yet). The details below are from the most recent recorded night, ${t.date}; say that, and never present them as last night.`
+            : "No sleep has been recorded recently. Say so; do not invent numbers.",
+        }),
         bedtime: t.sleepStartTime,
         wakeTime: t.sleepEndTime,
         durationFormatted: formatDuration(t.sleepDurationMinutes),
@@ -325,7 +334,7 @@ const handlers: Record<string, ToolHandler> = {
         name: "get_sleep_analysis",
         label: "Analyzed Sleep Quality & Stages",
         args,
-        resultSummary: `${formatDuration(t.sleepDurationMinutes)} sleep, ${t.sleepScore} Sleep Score (${rating}), Deep: ${stageHighlights.deep}, REM: ${stageHighlights.rem}`,
+        resultSummary: `${lastNightRecorded ? "" : `No sleep last night; most recent night ${t.sleepDurationMinutes > 0 ? t.date : "none"}: `}${formatDuration(t.sleepDurationMinutes)} sleep, ${t.sleepScore} Sleep Score (${rating}), Deep: ${stageHighlights.deep}, REM: ${stageHighlights.rem}`,
       },
     };
   },
