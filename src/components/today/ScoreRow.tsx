@@ -85,7 +85,7 @@ export function ScoreRow({ plan, today, isLoading, onOpen, onOpenReadiness }: Sc
           </Ring>
         }
         value={plan.readinessScore === null ? "Not enough data" : plan.mode === "push" ? "Ready to push" : plan.mode === "steady" ? "Steady" : plan.mode === "recover" ? "Recovering" : "Needs rest"}
-        caption={plan.readinessScore === null ? "Needs last night's sleep and heart data" : "HRV, sleep, resting HR, strain"}
+        caption={plan.readinessScore === null ? "Needs last night's sleep and heart data" : "HRV, sleep, resting HR, body signals"}
         onClick={onOpenReadiness}
       />
       <ScoreCard

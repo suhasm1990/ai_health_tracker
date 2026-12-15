@@ -3,7 +3,7 @@ import { effortToday, trainingBalance, type EffortToday, type TrainingBalance } 
 import { formatDistance } from "../goals/units";
 import type { DistanceUnit, GoalView, SessionType, SessionView } from "../goals/types";
 import type { HabitKey } from "../journal/habits";
-import { calculateReadiness } from "../readiness";
+import { calculateReadiness, MIN_BASELINE_NIGHTS } from "../readiness";
 import type { DailyMetricSummary, PersonalBaseline, WellnessSignals, WorkoutSession } from "../types";
 import { formatDuration } from "../utils";
 
@@ -316,7 +316,11 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
       : score === null
         ? mode === "rest"
           ? MODE_COPY.rest.summary(0)
-          : "Not enough overnight data for a readiness score yet, so this is a normal training day. Wear your watch to bed for a personal plan tomorrow."
-        : MODE_COPY[mode].summary(score)) + journalNote;
+          : readiness.baselineNights > 0 && readiness.baselineNights < MIN_BASELINE_NIGHTS && today.sleepDurationMinutes > 0
+            ? `Readiness needs ${MIN_BASELINE_NIGHTS} nights to learn your normal (${readiness.baselineNights} so far), so this is a normal training day. Keep wearing your watch to bed.`
+            : "Not enough overnight data for a readiness score yet, so this is a normal training day. Wear your watch to bed for a personal plan tomorrow."
+        : readiness.sleepCap && mode === "recover"
+          ? `Readiness is ${score}/100. ${readiness.sleepCap.reason}, and a night that short outweighs otherwise normal heart readings. Keep today easy and get to bed early.`
+          : MODE_COPY[mode].summary(score)) + journalNote;
   return { mode, readinessScore: score, headline: MODE_COPY[mode].headline, summary, workout, sleep, effort: effortToday(today, mode, workout.done), balance, actions, prompts };
 }
