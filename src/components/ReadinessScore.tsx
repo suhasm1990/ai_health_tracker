@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Flame, Heart, Moon, Sparkles, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Heart, Moon, Sparkles, Thermometer, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { usePreferences } from "@/lib/preferences";
 import { calculateReadiness, type ReadinessBreakdown, type ReadinessFactor, type ReadinessTheme } from "@/lib/readiness";
@@ -22,10 +22,10 @@ const TIER_STYLES: Record<ReadinessTheme, { badge: string; glow: string }> = {
 type FactorKey = keyof ReadinessBreakdown["factors"];
 
 const FACTORS: { key: FactorKey; label: string; icon: LucideIcon; iconClass: string; textClass: string; bar: string; detail: (f: ReadinessFactor) => string }[] = [
-  { key: "autonomic", label: "Autonomic HRV", icon: Activity, iconClass: "text-purple-500", textClass: "text-purple-600 dark:text-purple-400", bar: "from-purple-500 to-indigo-400", detail: (f) => `${f.valueFormatted} • ${f.status}` },
-  { key: "sleep", label: "Sleep Restore", icon: Moon, iconClass: "text-cyan-500", textClass: "text-cyan-600 dark:text-cyan-400", bar: "from-cyan-500 to-blue-400", detail: (f) => `Score ${f.valueFormatted} • ${f.status}` },
-  { key: "cardiac", label: "Cardiac Rest", icon: Heart, iconClass: "text-rose-500", textClass: "text-rose-600 dark:text-rose-400", bar: "from-rose-500 to-amber-400", detail: (f) => `${f.valueFormatted} • ${f.status}` },
-  { key: "vitality", label: "Vitality & Strain", icon: Flame, iconClass: "text-amber-500", textClass: "text-amber-600 dark:text-amber-400", bar: "from-amber-400 to-emerald-400", detail: (f) => `${f.status} • ${f.valueFormatted}` },
+  { key: "autonomic", label: "HRV", icon: Activity, iconClass: "text-purple-500", textClass: "text-purple-600 dark:text-purple-400", bar: "from-purple-500 to-indigo-400", detail: (f) => `${f.valueFormatted} • ${f.status}` },
+  { key: "sleep", label: "Sleep", icon: Moon, iconClass: "text-cyan-500", textClass: "text-cyan-600 dark:text-cyan-400", bar: "from-cyan-500 to-blue-400", detail: (f) => `Score ${f.valueFormatted} • ${f.status}` },
+  { key: "cardiac", label: "Resting HR", icon: Heart, iconClass: "text-rose-500", textClass: "text-rose-600 dark:text-rose-400", bar: "from-rose-500 to-amber-400", detail: (f) => `${f.valueFormatted} • ${f.status}` },
+  { key: "body", label: "Body signals", icon: Thermometer, iconClass: "text-amber-500", textClass: "text-amber-600 dark:text-amber-400", bar: "from-amber-400 to-emerald-400", detail: (f) => `${f.valueFormatted} • ${f.status}` },
 ];
 
 /** Concentric rings, outermost first. */
@@ -76,7 +76,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
               </div>
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">Daily Readiness & Recovery</h2>
-                <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">Multivariate physiological recovery synthesis</p>
+                <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">Last night against your own normal range</p>
               </div>
             </div>
             <div className="flex items-center space-x-2">
@@ -127,7 +127,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
           </div>
           {sleepCap && (
             <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-              Capped at {sleepCap.cap} for a short night: the four parts add up to {sleepCap.uncapped}, but sleep this short limits recovery on its own.
+              Capped at {sleepCap.cap} for a short night: the contributors add up to {sleepCap.uncapped}, but sleep this short limits recovery on its own.
             </p>
           )}
           <p className="text-[11px] text-slate-500 dark:text-slate-400">

@@ -263,12 +263,12 @@ const handlers: Record<string, ToolHandler> = {
           tier: readiness.tier.label,
           subtitle: readiness.tier.subtitle,
           clinicalGuidance: readiness.tier.guidance,
-          ...(readiness.sleepCap && { cappedForShortNight: `${readiness.sleepCap.reason}, so readiness is capped at ${readiness.sleepCap.cap} (the four pillars add up to ${readiness.sleepCap.uncapped}).` }),
+          ...(readiness.sleepCap && { cappedForShortNight: `${readiness.sleepCap.reason}, so readiness is capped at ${readiness.sleepCap.cap} (the contributors add up to ${readiness.sleepCap.uncapped}).` }),
           factors: {
-            autonomicHrv: factor(readiness.factors.autonomic),
-            sleepRestoration: factor(readiness.factors.sleep),
-            cardiacRest: factor(readiness.factors.cardiac),
-            vitalityStrain: factor(readiness.factors.vitality),
+            hrv: factor(readiness.factors.autonomic),
+            sleep: factor(readiness.factors.sleep),
+            restingHeartRate: factor(readiness.factors.cardiac),
+            bodySignals: factor(readiness.factors.body),
           },
         },
         workouts: todayWorkouts.map((w) => ({
