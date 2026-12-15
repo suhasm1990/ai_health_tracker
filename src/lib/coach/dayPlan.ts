@@ -317,6 +317,8 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
         ? mode === "rest"
           ? MODE_COPY.rest.summary(0)
           : "Not enough overnight data for a readiness score yet, so this is a normal training day. Wear your watch to bed for a personal plan tomorrow."
-        : MODE_COPY[mode].summary(score)) + journalNote;
+        : readiness.sleepCap && mode === "recover"
+          ? `Readiness is ${score}/100. ${readiness.sleepCap.reason}, and a night that short outweighs otherwise normal heart readings. Keep today easy and get to bed early.`
+          : MODE_COPY[mode].summary(score)) + journalNote;
   return { mode, readinessScore: score, headline: MODE_COPY[mode].headline, summary, workout, sleep, effort: effortToday(today, mode, workout.done), balance, actions, prompts };
 }

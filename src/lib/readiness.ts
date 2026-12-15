@@ -26,6 +26,11 @@ export interface ReadinessBreakdown {
   /** Window the personal baseline spans, e.g. "30-day". */
   baselineLabel: string;
   tier: { label: string; subtitle: string; theme: ReadinessTheme; guidance: string };
+  /**
+   * Set when last night was short or poor enough to hold the total down, whatever HRV and resting HR say.
+   * `uncapped` is what the four pillars added up to before the cap.
+   */
+  sleepCap: { cap: number; uncapped: number; reason: string } | null;
   factors: {
     autonomic: ReadinessFactor & { hrvMs: number | null; baselineHrvMs: number; ratio: number; isPeak: boolean };
     sleep: ReadinessFactor & { sleepScore: number; durationMinutes: number };
@@ -61,6 +66,16 @@ const pctDelta = (ratio: number) => Math.round(Math.abs(ratio - 1) * 100);
 
 /** Below this much sleep, a high Deep + REM share cannot stand in for duration. */
 const MIN_RESTORATIVE_NIGHT_MINUTES = 420;
+
+/**
+ * A short or poor night caps the total. HRV and resting HR can look normal after one bad night,
+ * but sleep under 5-6 hours still cuts strength, reaction time and recovery, so the pillars alone
+ * would call it a normal training day. Checked in order; the first match wins.
+ */
+const SLEEP_CAPS = [
+  { maxMinutes: 300, maxScore: 50, cap: 45 }, // under 5h or a very poor night: rest and light movement only
+  { maxMinutes: 360, maxScore: 60, cap: 64 }, // under 6h or a poor night: below "Steady", so no hard session
+] as const;
 
 /**
  * Four-pillar readiness score (0-100):
@@ -123,10 +138,17 @@ export function calculateReadiness(today: DailyMetricSummary, history: DailyMetr
       ? { score: 7, strainLevel: "High" as const, status: "Strained", description: `High physical strain accumulated today (${stepsText}).` }
       : steps > 8000
         ? { score: 9, strainLevel: "Moderate" as const, status: "Active", description: `Moderate active movement logged today (${stepsText}).` }
-        : { score: 10, strainLevel: "Low" as const, status: "Fresh", description: `Fresh physical capacity with low morning strain (${stepsText}).` };
+        : { score: 10, strainLevel: "Low" as const, status: "Fresh", description: `Fresh physical capacity with low strain so far today (${stepsText}).` };
 
-  const score = Math.min(100, Math.max(0, autonomic.score + sleepPts + cardiac.score + vitality.score));
+  const uncapped = Math.min(100, Math.max(0, autonomic.score + sleepPts + cardiac.score + vitality.score));
+  const capRule = sleepMeasured ? SLEEP_CAPS.find((c) => (sleepMins > 0 && sleepMins < c.maxMinutes) || sleepScore < c.maxScore) : undefined;
+  const sleepCap =
+    capRule && uncapped > capRule.cap
+      ? { cap: capRule.cap, uncapped, reason: sleepMins > 0 ? `You slept ${formatDuration(sleepMins)} (sleep score ${sleepScore}/100)` : `Your sleep score was ${sleepScore}/100` }
+      : null;
+  const score = sleepCap ? sleepCap.cap : uncapped;
   const sufficient = sleepMeasured && Boolean(hrv || rhr);
+  const shortNight = Boolean(capRule) && score < 65;
 
   const tier: ReadinessBreakdown["tier"] =
     score >= 85
@@ -145,18 +167,31 @@ export function calculateReadiness(today: DailyMetricSummary, history: DailyMetr
             theme: "teal",
             guidance: "Your recovery is solid and stable around baseline. A great day for moderate cardio, routine strength training, or sustained work capacity.",
           }
-        : {
-            label: "Rest & Active Recovery",
-            subtitle: "Recharge Needed",
-            theme: "amber",
-            guidance: "Physiological strain or sleep debt is elevated today. Prioritize hydration, restorative mobility, light walks, and an earlier bedtime tonight.",
-          };
+        : shortNight
+          ? {
+              label: "Rest & Active Recovery",
+              subtitle: "Short night",
+              theme: "amber",
+              guidance:
+                (sleepMins > 0 ? `You slept only ${formatDuration(sleepMins)} last night (sleep score ${sleepScore}/100). ` : `Last night's sleep score was only ${sleepScore}/100. `) +
+                (autonomic.score >= 31 && cardiac.score >= 12 ? "HRV and resting heart rate look close to usual, but one short night still blunts strength, reaction time and recovery. " : "") +
+                (score < 50
+                  ? "Skip strength training and hard cardio today. Keep to an easy walk, mobility or stretching, a short nap before mid-afternoon if you can, and an early bedtime tonight."
+                  : "Keep today easy: an easy walk, light cardio or mobility instead of strength training or intervals, and get to bed early tonight."),
+            }
+          : {
+              label: "Rest & Active Recovery",
+              subtitle: "Recharge Needed",
+              theme: "amber",
+              guidance: "Physiological strain or sleep debt is elevated today. Prioritize hydration, restorative mobility, light walks, and an earlier bedtime tonight.",
+            };
 
   return {
     score,
     sufficient,
     baselineLabel: label,
     tier: sufficient ? tier : INSUFFICIENT_TIER,
+    sleepCap: sufficient ? sleepCap : null,
     factors: {
       autonomic: { ...autonomic, max: FACTOR_MAX.autonomic, valueFormatted: hrv ? `${hrv} ms` : rhr ? "Estimated" : "No data", hrvMs: hrv, baselineHrvMs },
       sleep: {

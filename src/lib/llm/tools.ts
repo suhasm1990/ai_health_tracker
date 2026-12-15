@@ -263,6 +263,7 @@ const handlers: Record<string, ToolHandler> = {
           tier: readiness.tier.label,
           subtitle: readiness.tier.subtitle,
           clinicalGuidance: readiness.tier.guidance,
+          ...(readiness.sleepCap && { cappedForShortNight: `${readiness.sleepCap.reason}, so readiness is capped at ${readiness.sleepCap.cap} (the four pillars add up to ${readiness.sleepCap.uncapped}).` }),
           factors: {
             autonomicHrv: factor(readiness.factors.autonomic),
             sleepRestoration: factor(readiness.factors.sleep),

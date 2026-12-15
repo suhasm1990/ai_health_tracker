@@ -48,7 +48,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
     return () => clearTimeout(timer);
   }, []);
 
-  const { score, sufficient, tier, factors, baselineLabel } = useMemo(() => calculateReadiness(today, history7Days, baseline), [today, history7Days, baseline]);
+  const { score, sufficient, tier, factors, baselineLabel, sleepCap } = useMemo(() => calculateReadiness(today, history7Days, baseline), [today, history7Days, baseline]);
   const partialHistory = baseline.source === "stored" && baseline.days < baseline.windowDays;
   const styles = TIER_STYLES[tier.theme];
 
@@ -125,6 +125,11 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
               );
             })}
           </div>
+          {sleepCap && (
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              Capped at {sleepCap.cap} for a short night: the four parts add up to {sleepCap.uncapped}, but sleep this short limits recovery on its own.
+            </p>
+          )}
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             vs your {baselineLabel} baseline{partialHistory ? ` · ${baseline.days} days of history` : ""}
           </p>

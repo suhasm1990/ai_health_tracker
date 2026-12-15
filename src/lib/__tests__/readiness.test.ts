@@ -59,3 +59,39 @@ describe("buildDayPlan without enough data", () => {
     expect(plan.summary).toMatch(/Not enough overnight data/);
   });
 });
+
+describe("a short or poor night", () => {
+  // 2026-12-14: HRV and resting HR at baseline after 4h 36m of sleep scored 74 ("Steady") and suggested strength training.
+  const history = Array.from({ length: 7 }, (_, i) => day({ date: `2026-12-0${i + 1}`, heartRateVariability: 25, restingHeartRate: 66, sleepDurationMinutes: 430, sleepScore: 85 }));
+  const shortNight = day({ heartRateVariability: 25, restingHeartRate: 66, sleepDurationMinutes: 276, sleepScore: 50, sleepStages: stages(40, 50, 186), steps: 6734 });
+
+  it("caps readiness and recommends rest over strength training", () => {
+    const r = calculateReadiness(shortNight, history);
+    expect(r.sleepCap).not.toBeNull();
+    expect(r.sleepCap!.uncapped).toBeGreaterThanOrEqual(65);
+    expect(r.score).toBeLessThan(50);
+    expect(r.tier.label).toBe("Rest & Active Recovery");
+    expect(r.tier.guidance).toMatch(/4h 36m/);
+    expect(r.tier.guidance).toMatch(/Skip strength training/);
+    expect(r.tier.guidance).not.toMatch(/great day/i);
+  });
+
+  it("plans an easy day in the coach", () => {
+    const plan = buildDayPlan({ today: shortNight, history, baseline: { restingHeartRate: 66, heartRateVariability: 25, sleepMinutes: 430, steps: 6000, days: 7, windowDays: 7, source: "recent" }, hour: 9 });
+    expect(plan.mode).toBe("recover");
+    expect(plan.workout.intensity).toBe("easy");
+    expect(plan.summary).toMatch(/4h 36m/);
+  });
+
+  it("keeps a just-under-6-hour night below Steady", () => {
+    const r = calculateReadiness(day({ heartRateVariability: 27, restingHeartRate: 65, sleepDurationMinutes: 353, sleepScore: 81, steps: 3000 }), history);
+    expect(r.score).toBe(64);
+    expect(r.tier.subtitle).toBe("Short night");
+  });
+
+  it("leaves a normal night alone", () => {
+    const r = calculateReadiness(day({ heartRateVariability: 25, restingHeartRate: 66, sleepDurationMinutes: 430, sleepScore: 86, steps: 5000 }), history);
+    expect(r.sleepCap).toBeNull();
+    expect(r.score).toBeGreaterThanOrEqual(65);
+  });
+});
