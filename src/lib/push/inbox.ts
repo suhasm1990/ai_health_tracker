@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { notifications, type Db } from "../db";
 import type { PushMessage } from "./messages";
 
@@ -17,9 +17,9 @@ export interface InboxItem {
 }
 
 /** Notifications older than this are removed when a new one is stored. */
-export const INBOX_KEEP_DAYS = 60;
+export const INBOX_KEEP_DAYS = 7;
 /** The most the inbox lists at once. */
-export const INBOX_LIMIT = 100;
+export const INBOX_LIMIT = 50;
 
 /** The page a tapped notification opens: the inbox, with that message open. */
 export const inboxUrl = (id: string) => `/notifications?open=${encodeURIComponent(id)}`;
@@ -31,24 +31,26 @@ export const inboxUrl = (id: string) => `/notifications?open=${encodeURIComponen
 export async function recordNotification(db: Db, userId: string, kind: NotificationKind, message: PushMessage, now = new Date()): Promise<PushMessage> {
   const id = randomUUID();
   await db.insert(notifications).values({ id, userId, kind, title: message.title, body: message.body, detail: message.detail ?? null, createdAt: now });
-  const cutoff = new Date(now.getTime() - INBOX_KEEP_DAYS * 86_400_000);
-  await db.delete(notifications).where(and(eq(notifications.userId, userId), lt(notifications.createdAt, cutoff)));
+  await db.delete(notifications).where(and(eq(notifications.userId, userId), lt(notifications.createdAt, keepFrom(now))));
   // The detail stays in the inbox; push payloads are small and lock screens cut text short.
   const pushed: PushMessage = { title: message.title, body: message.body, tag: message.tag, url: inboxUrl(id) };
   return pushed;
 }
 
-/** Newest first. */
-export async function listNotifications(db: Db, userId: string, limit = INBOX_LIMIT): Promise<InboxItem[]> {
-  const rows = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(limit);
+/** The oldest time still shown; older rows are deleted with the next reminder. */
+const keepFrom = (now: Date) => new Date(now.getTime() - INBOX_KEEP_DAYS * 86_400_000);
+
+/** Newest first, from the last INBOX_KEEP_DAYS days. */
+export async function listNotifications(db: Db, userId: string, limit = INBOX_LIMIT, now = new Date()): Promise<InboxItem[]> {
+  const rows = await db.select().from(notifications).where(and(eq(notifications.userId, userId), gte(notifications.createdAt, keepFrom(now)))).orderBy(desc(notifications.createdAt)).limit(limit);
   return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, detail: r.detail, createdAt: r.createdAt.toISOString(), read: r.readAt !== null }));
 }
 
-export async function unreadCount(db: Db, userId: string): Promise<number> {
+export async function unreadCount(db: Db, userId: string, now = new Date()): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(notifications)
-    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt), gte(notifications.createdAt, keepFrom(now))));
   return Number(row?.n ?? 0);
 }
 
