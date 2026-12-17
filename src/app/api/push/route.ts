@@ -5,7 +5,7 @@ import { ensureUser } from "@/lib/history";
 import { errorResponse, json } from "@/lib/http";
 import { vapidConfig } from "@/lib/push/config";
 import { TEST_MESSAGE } from "@/lib/push/messages";
-import { sendToUser } from "@/lib/push/send";
+import { deliverToUser } from "@/lib/push/send";
 
 const MAX_SUBSCRIPTIONS = 10;
 
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   if (!vapidConfig()) return json({ error: "Reminders aren't set up on this server" }, 503);
   const body = await request.json().catch(() => null);
   try {
-    if (body?.action === "test") return json({ delivered: await sendToUser(acct.db, acct.userId, TEST_MESSAGE) });
+    if (body?.action === "test") return json({ delivered: await deliverToUser(acct.db, acct.userId, "test", TEST_MESSAGE) });
     const sub = body?.subscription;
     const p256dh = sub?.keys?.p256dh;
     const auth = sub?.keys?.auth;

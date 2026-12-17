@@ -92,6 +92,13 @@
       "when": 1796796657841,
       "tag": "0012_fold_apple_health_source",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797485545911,
+      "tag": "0013_add_notifications",
+      "breakpoints": true
     }
   ]
 }

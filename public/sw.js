@@ -4,7 +4,8 @@
  * - Health APIs (GET): network first; offline, the last response, marked with
  *   an "X-From-Offline-Cache" header so the dashboard can say the data is not live.
  * - Built assets (/_next/static, icons): cache first (they are content-hashed).
- * - Push: shows morning and bedtime reminders the user turned on in Settings.
+ * - Push: shows morning and bedtime reminders the user turned on in Settings; tapping one
+ *   opens its full text in the in-app notifications inbox.
  * Everything is per device. Signing out or deleting data clears these caches.
  */
 const VERSION = "v1";
@@ -100,9 +101,14 @@ self.addEventListener("notificationclick", (event) => {
   const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      // Reminders open their full text in the in-app inbox (/notifications?open=<id>).
       const open = windows.find((w) => w.url.startsWith(self.location.origin));
-      if (open) return open.navigate(target).then((w) => (w || open).focus());
-      return self.clients.openWindow(target);
+      if (!open) return self.clients.openWindow(target);
+      // navigate() rejects for a window this worker doesn't control yet; open a fresh one then.
+      return open
+        .navigate(target)
+        .then((w) => (w || open).focus())
+        .catch(() => self.clients.openWindow(target));
     })
   );
 });

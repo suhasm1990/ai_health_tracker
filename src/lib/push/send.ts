@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { sendNotification, setVapidDetails, WebPushError } from "web-push";
 import { pushSubscriptions, type Db } from "../db";
 import { vapidConfig } from "./config";
+import { recordNotification, type NotificationKind } from "./inbox";
 import type { PushMessage } from "./messages";
 
 /** Sends to every browser the user subscribed; drops subscriptions the push service says are gone. Returns how many got it. */
@@ -27,4 +28,18 @@ export async function sendToUser(db: Db, userId: string, message: PushMessage): 
   );
   if (gone.length) await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.userId, userId), inArray(pushSubscriptions.endpoint, gone)));
   return delivered;
+}
+
+/**
+ * Saves the message to the user's in-app inbox, then pushes it with a tap that opens the saved
+ * copy. If saving fails the push still goes out, opening the app as before.
+ */
+export async function deliverToUser(db: Db, userId: string, kind: NotificationKind, message: PushMessage): Promise<number> {
+  let toSend = message;
+  try {
+    toSend = await recordNotification(db, userId, kind, message);
+  } catch (err) {
+    console.warn("Saving a notification to the inbox failed:", (err as Error)?.message);
+  }
+  return sendToUser(db, userId, toSend);
 }

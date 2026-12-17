@@ -185,6 +185,30 @@ export const pushSubscriptions = pgTable(
   (t) => [index("push_subscriptions_user_idx").on(t.userId)]
 );
 
+/**
+ * Every reminder the app pushed, so the full text can be read in the app after the system
+ * notification is gone or cut short. Tapping a notification opens its entry here.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** "morning", "bedtime" or "test". */
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    /** What the lock screen showed. */
+    body: text("body").notNull(),
+    /** A fuller version written for the app; null for older or simpler reminders. */
+    detail: text("detail"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+    readAt: tstz("read_at"),
+  },
+  (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)]
+);
+
+export type NotificationRow = typeof notifications.$inferSelect;
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type DailyMetricRow = typeof dailyMetrics.$inferSelect;
