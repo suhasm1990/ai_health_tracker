@@ -3,6 +3,7 @@
 import { Activity, Code2, LogIn, LogOut, Menu, Radio, RefreshCw, Settings, Share2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { clearOfflineData } from "@/components/ServiceWorker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
@@ -80,6 +81,7 @@ export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onT
   const [menuOpen, setMenuOpen] = useState(false);
   const showDemoToggle = authStatus.isDemo || devices.length === 0;
   const { user } = authStatus;
+  const hasInbox = authStatus.isAuthenticated && !authStatus.isDemo;
   const closeMenuThen = (fn: () => void) => () => {
     fn();
     setMenuOpen(false);
@@ -130,6 +132,7 @@ export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onT
         <div className="hidden md:flex items-center space-x-2.5 shrink-0 whitespace-nowrap">
           {loadedAt !== null && !authStatus.isDemo && <UpdatedAgo loadedAt={loadedAt} className="hidden lg:inline" />}
           <ThemeToggle />
+          <NotificationBell enabled={hasInbox} className={SECONDARY_BTN} />
           <Link href="/settings" title="Settings" aria-label="Settings" className={`p-2 ${SECONDARY_BTN}`}>
             <Settings className="w-4 h-4" />
           </Link>
@@ -163,6 +166,7 @@ export function Header({ authStatus, devices, isRefreshing, loadedAt = null, onT
 
         {/* Mobile controls */}
         <div className="flex md:hidden items-center space-x-1.5">
+          <NotificationBell enabled={hasInbox} className="bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300" />
           <button onClick={onOpenShareCard} title="Share Health Card" aria-label="Share snapshot" className="p-2 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700/60">
             <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </button>

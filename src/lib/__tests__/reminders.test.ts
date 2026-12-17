@@ -3,7 +3,8 @@ import { buildDayPlan, type SleepPlan } from "../coach/dayPlan";
 import { wakeUpOn } from "../health/sleep";
 import type { DataPoint } from "../health/client";
 import { getMockMetrics } from "../mockData";
-import { BODY_MAX, TITLE_MAX, basicMorningMessage, bedtimeMessage, clip, fallbackBriefing, morningFacts, parseBriefing, writeMorningBriefing } from "../push/briefing";
+import { BODY_MAX, DETAIL_MAX, TITLE_MAX, basicMorningMessage, bedtimeMessage, clip, eveningFacts, fallbackBriefing, morningFacts, parseBriefing, recentDays, writeEveningReminder, writeMorningBriefing } from "../push/briefing";
+import { inboxUrl } from "../push/inbox";
 import { bedtimeNudgeDue, eveningWindow, localClock, morningFallbackTime, morningWindow, nudgeTime, settingsBedtime } from "../push/schedule";
 import { DEFAULT_SETTINGS, type Settings } from "../settings/types";
 
@@ -143,5 +144,65 @@ describe("bedtime nudge", () => {
 
   it("uses the settings without sleep data", () => {
     expect(bedtimeMessage(null, on).body).toBe("Lights out by 11:00 PM gets you 8h before 7:00 AM.");
+  });
+});
+
+describe("previous days and the in-app detail", () => {
+  const date = "2026-12-09";
+  const payload = getMockMetrics(date);
+
+  it("describes the days before today, newest first, with their average sleep", () => {
+    const { days, averageAsleep } = recentDays(payload.history7Days, date);
+    expect(days.length).toBeGreaterThan(0);
+    expect(days.every((d) => d.date < date)).toBe(true);
+    expect([...days].sort((a, b) => b.date.localeCompare(a.date))).toEqual(days);
+    expect(averageAsleep).toMatch(/\d+h/);
+  });
+
+  it("keeps the detail's lines, drops bullets and stays short", () => {
+    const parsed = parseBriefing(JSON.stringify({ title: "In bed by 10:40 PM", body: "You're 1h 20m short.", detail: "- Bed by 10:40 PM for 8h\n\n• **Dim** the lights now" }))!;
+    expect(parsed.detail).toBe("Bed by 10:40 PM for 8h\nDim the lights now");
+    const long = parseBriefing(JSON.stringify({ title: "t", body: "b", detail: "word ".repeat(200) }))!;
+    expect(long.detail!.length).toBeLessThanOrEqual(DETAIL_MAX);
+    expect(parseBriefing('{"title":"t","body":"b"}')).toEqual({ title: "t", body: "b" });
+  });
+
+  it("gives the morning fallback a short detail too", () => {
+    const plan = buildDayPlan({ today: payload.today, history: payload.history7Days, baseline: payload.baseline, signals: payload.signals, todayWorkouts: payload.todayWorkouts, hour: 7 });
+    const facts = morningFacts({ date, payload, plan, wokeAt: new Date() });
+    expect(facts.previousDays?.length).toBeGreaterThan(0);
+    const detail = fallbackBriefing(facts).detail!;
+    expect(detail.split("\n").length).toBeLessThanOrEqual(3);
+  });
+
+  it("points a tapped notification at its saved copy", () => {
+    expect(inboxUrl("abc-123")).toBe("/notifications?open=abc-123");
+  });
+});
+
+describe("bedtime reminder written by the model", () => {
+  const date = "2026-12-09";
+  const payload = getMockMetrics(date);
+  const plan = buildDayPlan({ today: payload.today, history: payload.history7Days, baseline: payload.baseline, signals: payload.signals, todayWorkouts: payload.todayWorkouts, hour: 21 });
+  const settings = { wakeTime: "07:00", sleepGoalMinutes: 480 };
+
+  it("hands the model tonight's target, today, the previous days and logged habits", () => {
+    const facts = eveningFacts({ date, payload, plan, habitsToday: ["late_caffeine"], memories: ["Sore left knee"] })!;
+    expect(facts.tonight.bedtime).toBe(plan.sleep!.bedtime);
+    expect(facts.previousDays?.length).toBeGreaterThan(0);
+    expect(facts.habitsLoggedToday).toEqual([expect.any(String)]);
+    expect(facts.aboutUser).toEqual(["Sore left knee"]);
+    expect(["done", "skipped", "not done"]).toContain(facts.todayWorkout.status);
+    expect(eveningFacts({ date, payload, plan: { ...plan, sleep: null } })).toBeNull();
+  });
+
+  it("uses the model's words, and the plan's own when the model fails", async () => {
+    const facts = eveningFacts({ date, payload, plan })!;
+    const written = await writeEveningReminder(facts, settings, plan.sleep!, async () => '{"title":"In bed by 10:40 PM","body":"Two short nights in a row. Dim the lights now.","detail":"Bed 10:40 PM, up 7:00 AM"}');
+    expect(written).toMatchObject({ title: "In bed by 10:40 PM", detail: "Bed 10:40 PM, up 7:00 AM", tag: "aht-bedtime", byModel: true });
+    const failed = await writeEveningReminder(facts, settings, plan.sleep!, async () => {
+      throw new Error("down");
+    });
+    expect(failed).toMatchObject({ ...bedtimeMessage(plan.sleep!, settings), byModel: false });
   });
 });

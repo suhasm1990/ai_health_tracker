@@ -5,6 +5,8 @@ export interface PushMessage {
   url: string;
   /** Replaces an older notification of the same kind instead of stacking. */
   tag: string;
+  /** A fuller version kept in the in-app inbox; never pushed (lock screens cut text short anyway). */
+  detail?: string;
 }
 
 /** "22:30" -> "10:30 PM". */
