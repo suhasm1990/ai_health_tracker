@@ -144,9 +144,9 @@ export function parseSleepRecords(points: DataPoint[], timeZone?: string): Map<s
 export const MAIN_SLEEP_MIN_MINUTES = 120;
 
 /**
- * When the user woke from their main sleep that ended on local `date`, or null when no such
- * session has synced yet. A session only reaches Google once the device logs the wake-up, so
- * its presence means the user is up.
+ * When the latest main sleep that ended on local `date` ended, or null when no such session has
+ * synced yet. This is not proof the user is up: a watch can close a session at a brief awakening
+ * in the night and extend it once they really wake, so callers also look for steps after it.
  */
 export function wakeUpOn(points: DataPoint[], date: string, timeZone?: string): Date | null {
   let wake: Date | null = null;
