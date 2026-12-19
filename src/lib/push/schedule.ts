@@ -12,6 +12,12 @@ export const BEDTIME_LEAD_MINUTES = 30;
 export const WAKE_WATCH_BEFORE_MINUTES = 180;
 /** With no wake-up synced by this long after the usual wake time, the briefing goes out anyway. */
 export const WAKE_FALLBACK_AFTER_MINUTES = 120;
+/**
+ * Steps since a sleep session ended that show the user is up for the day. A watch can close a
+ * session at a brief awakening in the night and extend it later, so an ended session alone is not
+ * proof; a bathroom trip is a few dozen steps, a morning on your feet is hundreds.
+ */
+export const WAKE_STEPS = 150;
 /** A missed fallback may still go out this long after its time; later than that it is stale. */
 export const SEND_WINDOW_MINUTES = 120;
 /** The evening in which a bedtime nudge can go out: 5 PM to 4 AM. */
@@ -80,6 +86,15 @@ export function eveningWindow(settings: Settings, state: ReminderState, now: Dat
   const at = inWindow(now, timeZone, EVENING_START, EVENING_LENGTH);
   if (!at || state.bedtime === at.openedOn) return null;
   return { date: at.openedOn };
+}
+
+/**
+ * Whether a main sleep session that ended at `end` means the user is up: it ended before `now`
+ * and they have walked at least `WAKE_STEPS` since. `stepsSince` is null when steps could not be
+ * read, and then only the fallback time sends the briefing.
+ */
+export function awakeAfter(end: Date, stepsSince: number | null, now: Date): boolean {
+  return end.getTime() <= now.getTime() && stepsSince !== null && stepsSince >= WAKE_STEPS;
 }
 
 /** The nudge time for a bedtime, "HH:MM". */

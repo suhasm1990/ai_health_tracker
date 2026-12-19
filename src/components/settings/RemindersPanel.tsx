@@ -87,7 +87,7 @@ export function RemindersPanel({ signedIn }: { signedIn: boolean }) {
             [
               "morning",
               "Morning briefing",
-              `After you wake up, once your watch syncs last night's sleep: the coach's read on your sleep, recovery and what matters today. If no sleep syncs, it comes by ${clock12(morningFallbackTime(prefs))}.`,
+              `After you wake up, once your watch syncs last night's sleep and you're on your feet: the coach's read on your sleep, recovery and what matters today. If it can't tell you're up, it comes by ${clock12(morningFallbackTime(prefs))}.`,
             ],
             [
               "bedtime",

@@ -13,7 +13,7 @@ import { shiftIso } from "../utils";
 import { basicMorningMessage, bedtimeMessage, eveningFacts, morningFacts, writeEveningReminder, writeMorningBriefing } from "./briefing";
 import { vapidConfig } from "./config";
 import type { PushMessage } from "./messages";
-import { bedtimeNudgeDue, eveningWindow, localClock, morningWindow, settingsBedtime } from "./schedule";
+import { awakeAfter, bedtimeNudgeDue, eveningWindow, localClock, morningWindow, settingsBedtime } from "./schedule";
 import { deliverToUser } from "./send";
 
 export interface ReminderRunResult {
@@ -90,8 +90,8 @@ async function planFor(state: AuthState, date: string, timeZone: string | undefi
 
 /**
  * Sends every reminder that is due now, once per user, kind and local day. Meant to run hourly.
- * The morning briefing waits for last night's sleep to sync (the wake-up), up to two hours past
- * the usual wake time; the bedtime nudge follows the bedtime on the user's Today plan.
+ * The morning briefing waits for last night's sleep to sync and for steps after it (the user is up,
+ * not just stirring mid-night), up to two hours past the usual wake time; the bedtime nudge follows the bedtime on the user's Today plan.
  */
 export async function sendDueReminders(db: Db, now = new Date()): Promise<ReminderRunResult> {
   const result: ReminderRunResult = { enabled: Boolean(vapidConfig()), checked: 0, sent: { morning: 0, bedtime: 0 }, wakeDetected: 0, written: 0 };
@@ -128,6 +128,14 @@ export async function sendDueReminders(db: Db, now = new Date()): Promise<Remind
   return result;
 }
 
+/** Steps walked between `start` and `now`, or null when the wearable's steps could not be read. */
+async function stepsSince(token: string, start: Date, now: Date): Promise<number | null> {
+  if (start >= now) return 0;
+  const rollup = await api.hourlyRollup(token, "steps", start, now);
+  if (!rollup) return null;
+  return (rollup.rollupDataPoints ?? []).reduce((sum, pt) => sum + Number(pt.steps?.countSum ?? 0), 0);
+}
+
 async function remindUser(db: Db, row: Row, now: Date, result: ReminderRunResult) {
   const settings = sanitizeSettings(row.data);
   const before: ReminderState = row.state ?? {};
@@ -152,7 +160,9 @@ async function remindUser(db: Db, row: Row, now: Date, result: ReminderRunResult
     const session = await signedIn();
     const token = session?.session?.access_token;
     const sleep = token ? await api.listDataPoints(token, "sleep", SLEEP_POINTS) : null;
-    const wokeAt = sleep ? wakeUpOn(sleep.dataPoints ?? [], morning.date, timeZone) : null;
+    const sessionEnd = sleep ? wakeUpOn(sleep.dataPoints ?? [], morning.date, timeZone) : null;
+    // An ended session can be a night split by a brief awakening, so wait until the user is on their feet.
+    const wokeAt = token && sessionEnd && awakeAfter(sessionEnd, await stepsSince(token, sessionEnd, now), now) ? sessionEnd : null;
     if (wokeAt || morning.fallbackDue) {
       if (wokeAt) result.wakeDetected++;
       await send("morning", morning.date, await morningMessage(db, row, session, morning.date, timeZone, hour, wokeAt, result));

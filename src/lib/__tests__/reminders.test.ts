@@ -5,7 +5,7 @@ import type { DataPoint } from "../health/client";
 import { getMockMetrics } from "../mockData";
 import { BODY_MAX, DETAIL_MAX, TITLE_MAX, basicMorningMessage, bedtimeMessage, clip, eveningFacts, fallbackBriefing, morningFacts, parseBriefing, recentDays, writeEveningReminder, writeMorningBriefing } from "../push/briefing";
 import { inboxUrl } from "../push/inbox";
-import { bedtimeNudgeDue, eveningWindow, localClock, morningFallbackTime, morningWindow, nudgeTime, settingsBedtime } from "../push/schedule";
+import { awakeAfter, bedtimeNudgeDue, eveningWindow, localClock, morningFallbackTime, morningWindow, nudgeTime, settingsBedtime } from "../push/schedule";
 import { DEFAULT_SETTINGS, type Settings } from "../settings/types";
 
 const on: Settings = { ...DEFAULT_SETTINGS, wakeTime: "07:00", sleepGoalMinutes: 480, reminders: { morning: true, bedtime: true } };
@@ -81,6 +81,28 @@ describe("wake-up detection", () => {
     expect(wakeUpOn(points, "2026-12-09", LA)?.toISOString()).toBe("2026-12-09T14:48:00.000Z");
     expect(wakeUpOn(points.slice(0, 1), "2026-12-09", LA)).toBeNull();
     expect(wakeUpOn(points, "2026-12-10", LA)).toBeNull();
+  });
+});
+
+describe("awake for the day", () => {
+  // 2026-12-18: the watch closed the night at 5:45 AM during a brief awakening; the user slept on to 7:55 AM.
+  const splitEnd = at("2026-12-18T13:45:00Z");
+
+  it("waits while there are no steps after a session ends", () => {
+    expect(awakeAfter(splitEnd, 0, at("2026-12-18T14:04:00Z"))).toBe(false); // 6:04 AM, still asleep
+    expect(awakeAfter(splitEnd, 40, at("2026-12-18T15:04:00Z"))).toBe(false); // a bathroom trip is not a wake-up
+  });
+
+  it("sends once the user is on their feet", () => {
+    expect(awakeAfter(at("2026-12-18T15:55:00Z"), 228, at("2026-12-18T16:50:00Z"))).toBe(true);
+  });
+
+  it("leaves unreadable steps to the fallback time", () => {
+    expect(awakeAfter(splitEnd, null, at("2026-12-18T16:00:00Z"))).toBe(false);
+  });
+
+  it("ignores a session that has not ended yet", () => {
+    expect(awakeAfter(at("2026-12-18T16:00:00Z"), 500, at("2026-12-18T15:00:00Z"))).toBe(false);
   });
 });
 
