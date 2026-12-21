@@ -37,8 +37,10 @@ export interface PlannedWorkout {
 export interface SleepPlan {
   /** e.g. "10:40 PM" */
   bedtime: string;
-  /** Usual wake time, e.g. "7:00 AM" */
+  /** Tomorrow's wake time, e.g. "7:00 AM": the usual one, or the one the user told the coach for that day. */
   wake: string;
+  /** The wake time comes from what the user told the coach about that weekday, not their recent nights. */
+  wakeFromCoachMemory?: boolean;
   /** Time asleep to aim for, minutes. */
   targetMinutes: number;
   /** Shortfall against 8h over the last three nights, minutes. */
@@ -85,6 +87,11 @@ export interface DayPlanInput {
   loggedYesterday?: HabitKey[];
   /** The user skipped today's suggested workout (no training program; a program records skips on the session). */
   skippedToday?: boolean;
+  /**
+   * Tomorrow's wake-up, "HH:MM", when the user told the coach one for that weekday (see coach/routine).
+   * Tonight's bedtime then works back from it instead of the usual wake time.
+   */
+  wakeTomorrow?: string | null;
 }
 
 /** Logged habits that usually cost next-morning recovery, worth naming in the summary. */
@@ -155,11 +162,17 @@ function recentNights(today: DailyMetricSummary, history: DailyMetricSummary[]):
   return [today, ...prior].filter((d) => d.sleepDurationMinutes > 0);
 }
 
-export function planSleep(today: DailyMetricSummary, history: DailyMetricSummary[], hardDay: boolean): SleepPlan | null {
+const hhmmMinutes = (value: string | null | undefined) => {
+  const match = value?.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+export function planSleep(today: DailyMetricSummary, history: DailyMetricSummary[], hardDay: boolean, wakeTomorrow?: string | null): SleepPlan | null {
   const nights = recentNights(today, history);
   const wakes = nights.map((d) => parseClock(d.sleepEndTime)).filter((m): m is number => m !== null && m < 14 * 60);
-  if (wakes.length === 0) return null;
-  const wake = round5(median(wakes));
+  const told = hhmmMinutes(wakeTomorrow);
+  if (wakes.length === 0 && told === null) return null;
+  const wake = told ?? round5(median(wakes));
 
   const debt = nights.slice(0, 3).reduce((sum, d) => sum + Math.max(0, GOALS.sleepMinutes - d.sleepDurationMinutes), 0);
   // Pay back about a third of recent debt tonight, never more than 45 minutes: a big jump just means lying awake.
@@ -172,12 +185,14 @@ export function planSleep(today: DailyMetricSummary, history: DailyMetricSummary
   if (payback > 0) parts.push(`+${payback} min to chip away at ${humanMinutes(debt)} of sleep debt from the last 3 nights`);
   if (strain > 0) parts.push("+15 min for a hard training day");
   const breakdown = parts.length > 1 ? ` (${parts.join(", ")})` : "";
+  const wakeUp = told === null ? `your usual ${formatClockMinutes(wake)} wake-up` : `your ${formatClockMinutes(wake)} wake-up tomorrow (as you told the coach)`;
   return {
     bedtime: formatClockMinutes(bedtime),
     wake: formatClockMinutes(wake),
+    ...(told !== null && { wakeFromCoachMemory: true }),
     targetMinutes: target,
     debtMinutes: debt,
-    reason: `Aims for ${humanMinutes(target)} asleep before your usual ${formatClockMinutes(wake)} wake-up${breakdown}, with ${SLEEP_LATENCY_MIN} minutes to fall asleep.`,
+    reason: `Aims for ${humanMinutes(target)} asleep before ${wakeUp}${breakdown}, with ${SLEEP_LATENCY_MIN} minutes to fall asleep.`,
   };
 }
 
@@ -239,7 +254,7 @@ const GENERAL_WORKOUTS: Record<DayMode, Omit<PlannedWorkout, "done" | "skipped" 
   rest: { title: "Rest and recover", detail: "No training today. Fluids, an early night, and a short walk only if you feel up to it.", intensity: "rest", reason: "Several overnight readings shifted together. Give your body room to bounce back." },
 };
 
-export function buildDayPlan({ today, history, baseline, signals, goals = [], todayWorkouts = [], hour, loggedYesterday = [], skippedToday = false }: DayPlanInput): DayPlan {
+export function buildDayPlan({ today, history, baseline, signals, goals = [], todayWorkouts = [], hour, loggedYesterday = [], skippedToday = false, wakeTomorrow = null }: DayPlanInput): DayPlan {
   const readiness = calculateReadiness(today, history, baseline);
   // Without enough overnight data, plan a normal ("steady") day rather than react to placeholder numbers.
   const score = readiness.sufficient ? readiness.score : null;
@@ -274,7 +289,7 @@ export function buildDayPlan({ today, history, baseline, signals, goals = [], to
     workout = { ...workout, reason: `${workout.reason} It's evening: if it isn't happening today, mark it skipped${workout.fromProgram ? " and the coach will re-balance the week" : ""}.` };
   }
 
-  const sleep = planSleep(today, history, workout.intensity === "hard");
+  const sleep = planSleep(today, history, workout.intensity === "hard", wakeTomorrow);
   const stepsLeft = Math.max(0, today.stepsGoal - today.steps);
   const actions: PlanAction[] = [
     workout.skipped

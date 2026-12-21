@@ -1,6 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import { refreshAccessTokenOrThrow, type AuthState } from "../auth";
 import { buildDayPlan, parseClock } from "../coach/dayPlan";
+import { wakeOn, type CachedRoutine } from "../coach/routine";
+import { routineFromMemories } from "../coach/routineLoader";
 import { coachStore } from "../coach/store";
 import { dailyMetrics, pushSubscriptions, users, userSettings, type Db } from "../db";
 import { loadGoals } from "../goals/service";
@@ -63,8 +65,12 @@ async function signIn(row: Row): Promise<AuthState | null> {
   }
 }
 
-/** Today's plan exactly as the dashboard builds it, for the user's local `date`. */
-async function planFor(state: AuthState, date: string, timeZone: string | undefined, hour: number, fresh: boolean) {
+/**
+ * Today's plan exactly as the dashboard builds it, for the user's local `date`, with tonight's
+ * bedtime worked back from tomorrow's wake-up when the user told the coach one for that weekday.
+ * `cachedRoutine` is the routine last read from their memories; the one used comes back as `routine`.
+ */
+async function planFor(state: AuthState, date: string, timeZone: string | undefined, hour: number, fresh: boolean, cachedRoutine?: CachedRoutine) {
   const yesterday = shiftIso(date, -1);
   const store = coachStore(state, timeZone);
   const [payload, goals, journal, memories] = await Promise.all([
@@ -75,6 +81,8 @@ async function planFor(state: AuthState, date: string, timeZone: string | undefi
   ]);
   const habitsYesterday = journal.filter((e) => e.date === yesterday).map((e) => e.habit);
   const habitsToday = journal.filter((e) => e.date === date).map((e) => e.habit);
+  const texts = memories.map((m) => m.text);
+  const routine = texts.length ? await routineFromMemories(texts, cachedRoutine) : null;
   const plan = buildDayPlan({
     today: payload.today,
     history: payload.history7Days,
@@ -84,8 +92,9 @@ async function planFor(state: AuthState, date: string, timeZone: string | undefi
     todayWorkouts: payload.todayWorkouts,
     hour,
     loggedYesterday: habitsYesterday,
+    wakeTomorrow: wakeOn(routine, shiftIso(date, 1)),
   });
-  return { payload, plan, habitsYesterday, habitsToday, memories: memories.map((m) => m.text) };
+  return { payload, plan, habitsYesterday, habitsToday, memories: texts, routine };
 }
 
 /**
@@ -165,7 +174,7 @@ async function remindUser(db: Db, row: Row, now: Date, result: ReminderRunResult
     const wokeAt = token && sessionEnd && awakeAfter(sessionEnd, await stepsSince(token, sessionEnd, now), now) ? sessionEnd : null;
     if (wokeAt || morning.fallbackDue) {
       if (wokeAt) result.wakeDetected++;
-      await send("morning", morning.date, await morningMessage(db, row, session, morning.date, timeZone, hour, wokeAt, result));
+      await send("morning", morning.date, await morningMessage(db, row, session, morning.date, timeZone, hour, wokeAt, result, state));
     }
   }
 
@@ -175,7 +184,8 @@ async function remindUser(db: Db, row: Row, now: Date, result: ReminderRunResult
     // Reading the wearable every hour from 5 PM is wasteful: re-plan only on the first run and near the nudge.
     if (!known || bedtimeNudgeDue(known, now, timeZone, REPLAN_WITHIN_MINUTES)) {
       const session = await signedIn();
-      const day = session ? await planFor(session, evening.date, timeZone, hour, false).catch(() => null) : null;
+      const day = session ? await planFor(session, evening.date, timeZone, hour, false, before.routine).catch(() => null) : null;
+      if (day?.routine) state.routine = day.routine;
       const sleepPlan = day?.plan.sleep ?? null;
       const planned = sleepPlan ? parseClock(sleepPlan.bedtime) : null;
       const bedtime = planned === null ? settingsBedtime(settings) : minutesClock(planned);
@@ -215,11 +225,13 @@ async function morningMessage(
   timeZone: string | undefined,
   hour: number,
   wokeAt: Date | null,
-  result: ReminderRunResult
+  result: ReminderRunResult,
+  state: ReminderState
 ): Promise<PushMessage> {
   if (session) {
     try {
-      const { payload, plan, habitsYesterday, memories } = await planFor(session, date, timeZone, hour, true);
+      const { payload, plan, habitsYesterday, memories, routine } = await planFor(session, date, timeZone, hour, true, state.routine);
+      if (routine) state.routine = routine;
       const message = await writeMorningBriefing(morningFacts({ date, payload, plan, wokeAt, habitsYesterday, memories }));
       if (message.byModel) result.written++;
       return { title: message.title, body: message.body, url: message.url, tag: message.tag, ...(message.detail && { detail: message.detail }) };

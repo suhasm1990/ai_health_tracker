@@ -234,8 +234,11 @@ export function basicMorningMessage(yesterday?: { steps: number } | null): PushM
 export interface EveningFacts {
   date: string;
   weekday: string;
-  /** When to be in bed, e.g. "10:40 PM", and the sleep that gets them before the usual wake-up. */
-  tonight: { bedtime: string; sleepTarget: string; wakeUp: string; why?: string };
+  /**
+   * When to be in bed, e.g. "10:40 PM", and the sleep that gets them before tomorrow's wake-up:
+   * the usual one, or the one the user told the coach for tomorrow's weekday.
+   */
+  tonight: { bedtime: string; sleepTarget: string; wakeUp: string; wakeUpSource: "usual" | "user told the coach"; why?: string };
   sleepDebtLast3Nights?: string;
   lastNight?: { asleep: string; usualAsleep?: string };
   /** The days before today, newest first; each one's sleep is the night that ended that morning. */
@@ -266,7 +269,7 @@ export function eveningFacts({ date, payload, plan, habitsToday = [], memories =
   const facts: EveningFacts = {
     date,
     weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }),
-    tonight: { bedtime: sleep.bedtime, sleepTarget: humanMinutes(sleep.targetMinutes), wakeUp: sleep.wake, ...(sleep.reason && { why: sleep.reason }) },
+    tonight: { bedtime: sleep.bedtime, sleepTarget: humanMinutes(sleep.targetMinutes), wakeUp: sleep.wake, wakeUpSource: sleep.wakeFromCoachMemory ? "user told the coach" : "usual", ...(sleep.reason && { why: sleep.reason }) },
     todayWorkout: { title: plan.workout.title, status: plan.workout.done ? "done" : plan.workout.skipped ? "skipped" : "not done" },
   };
   if (sleep.debtMinutes > 0) facts.sleepDebtLast3Nights = humanMinutes(sleep.debtMinutes);
@@ -302,6 +305,7 @@ Rules:
 - If today's workout was not done, don't suggest doing it now; it is too close to bed.
 - Never diagnose, never advise on medication or sleep aids.
 - Use what you know about the user (aboutUser) when it changes the advice.
+- The bedtime and wake-up in tonight already follow any wake-up time the user told the coach for tomorrow; quote them as given. When wakeUpSource is "user told the coach", mention the early or late start.
 - Keep it short: fewer, sharper words beat more information.
 - Advice must be well established in sleep and exercise science, never fads or supplements. Good examples: a consistent wake time, morning daylight, easy aerobic work when recovery is low, no caffeine in the 8 hours before bed, alcohol fragments sleep, dim lights and screens in the last hour, a cool dark room, recovering a sleep debt over several nights rather than one long lie-in.
 - Plain text: no markdown, no emoji, no greeting, no exclamation marks.`;
@@ -326,5 +330,6 @@ export function bedtimeMessage(sleep: SleepPlan | null, settings: Pick<Settings,
     return { ...base, body: `Lights out by ${clock12(settingsBedtime(settings))} gets you ${humanMinutes(settings.sleepGoalMinutes)} before ${clock12(settings.wakeTime)}.` };
   }
   const debt = sleep.debtMinutes > 0 ? ` You're ${humanMinutes(sleep.debtMinutes)} short over the last 3 nights.` : "";
-  return { ...base, body: `In bed by ${sleep.bedtime} for ${humanMinutes(sleep.targetMinutes)} of sleep before your usual ${sleep.wake} wake-up.${debt}` };
+  const wake = sleep.wakeFromCoachMemory ? `your ${sleep.wake} wake-up tomorrow` : `your usual ${sleep.wake} wake-up`;
+  return { ...base, body: `In bed by ${sleep.bedtime} for ${humanMinutes(sleep.targetMinutes)} of sleep before ${wake}.${debt}` };
 }

@@ -3,6 +3,8 @@ import { getAllHealthMetrics, getPairedDevices } from "../health";
 import { baselineLabel, hasData } from "../baseline";
 import { getDb } from "../db";
 import { buildDayPlan } from "../coach/dayPlan";
+import { wakeOn } from "../coach/routine";
+import { loadRoutine } from "../coach/routineLoader";
 import { coachStore } from "../coach/store";
 import { COACH_TOOLS, coachHandlers } from "../coach/tools";
 import { sleepHabits } from "../sleepHabits";
@@ -186,11 +188,14 @@ const handlers: Record<string, ToolHandler> = {
   },
   async get_today_plan(args, ctx) {
     const yesterday = shiftIso(ctx.clientDate ?? todayIso(ctx.clientTz), -1);
-    const [payload, goals, journal] = await Promise.all([
+    const store = coachStore(ctx.state, ctx.clientTz, ctx.guestId);
+    const [payload, goals, journal, memories] = await Promise.all([
       metricsFor(ctx),
       loadGoals(ctx).catch(() => null),
-      coachStore(ctx.state, ctx.clientTz, ctx.guestId).journal(yesterday).catch(() => []),
+      store.journal(yesterday).catch(() => []),
+      store.memories().catch(() => []),
     ]);
+    const routine = await loadRoutine(ctx.state.isDemo ? null : ctx.state.session?.user?.id, memories.map((m) => m.text)).catch(() => null);
     const { hour } = civilInZone(new Date(), ctx.clientTz);
     const plan = buildDayPlan({
       today: payload.today,
@@ -201,6 +206,7 @@ const handlers: Record<string, ToolHandler> = {
       todayWorkouts: payload.todayWorkouts,
       hour,
       loggedYesterday: journal.filter((e) => e.date === yesterday).map((e) => e.habit),
+      wakeTomorrow: wakeOn(routine, shiftIso(payload.today.date, 1)),
     });
     const program = goals?.goals.find((g) => g.kind === "program");
     return {
@@ -208,7 +214,7 @@ const handlers: Record<string, ToolHandler> = {
         dataContext: dataContext(payload, ctx),
         ...plan,
         upcomingSession: program?.kind === "program" && program.nextSession ? { date: program.nextSession.date, title: program.nextSession.title, details: program.nextSession.details } : null,
-        rules: "Day type: push at readiness 85+, steady 65-84, recover below 65, rest when the illness pattern is present. Hard sessions (intervals, tempo, hills, race pace, long runs) become easy runs on recover days. Bedtime = usual wake time minus 8h, plus up to 45 min to repay a third of 3-night sleep debt, plus 15 min after a hard day, minus 15 min to fall asleep.",
+        rules: "Day type: push at readiness 85+, steady 65-84, recover below 65, rest when the illness pattern is present. Hard sessions (intervals, tempo, hills, race pace, long runs) become easy runs on recover days. Bedtime = tomorrow's wake time (the one the user told you for that weekday, else their usual) minus 8h, plus up to 45 min to repay a third of 3-night sleep debt, plus 15 min after a hard day, minus 15 min to fall asleep.",
       },
       summary: {
         name: "get_today_plan",

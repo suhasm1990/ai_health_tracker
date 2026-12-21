@@ -1,3 +1,4 @@
+import type { CachedRoutine } from "../coach/routine";
 import { GOALS } from "../constants";
 
 export type Units = "metric" | "imperial";
@@ -21,9 +22,10 @@ export interface Settings {
 /**
  * Local date each reminder was last sent, e.g. { morning: "2026-12-09" }, plus the evening's
  * planned bedtime once worked out, so the hourly job doesn't re-read the wearable every run.
- * Stored as JSON, so new keys need no migration.
+ * Also the routine read from the user's coach memories (wake-up times by weekday), cached for the
+ * memory list it came from. Stored as JSON, so new keys need no migration.
  */
-export type ReminderState = Partial<Record<ReminderKind, string>> & { plannedBedtime?: { date: string; at: string } };
+export type ReminderState = Partial<Record<ReminderKind, string>> & { plannedBedtime?: { date: string; at: string }; routine?: CachedRoutine };
 
 export const STEP_GOAL_RANGE = { min: 1_000, max: 50_000 } as const;
 export const SLEEP_GOAL_RANGE = { min: 300, max: 660 } as const;
