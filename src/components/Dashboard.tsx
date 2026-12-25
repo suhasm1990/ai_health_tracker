@@ -8,6 +8,7 @@ import { ManualLogCard } from "@/components/manual/ManualLogCard";
 import { latestManualWeight, useManualEntries } from "@/hooks/useManualEntries";
 import type { ManualEntry } from "@/lib/manual/types";
 import { TodayPlan } from "@/components/coach/TodayPlan";
+import { wakeOn } from "@/lib/coach/routine";
 import { SleepHabitsPanel } from "@/components/health/SleepHabitsPanel";
 import { VitalsPanel } from "@/components/health/VitalsPanel";
 import { ScoreRow } from "@/components/today/ScoreRow";
@@ -217,8 +218,10 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
     const yesterday = journal.data ? shiftIso(journal.data.today, -1) : null;
     return journal.data?.recent.filter((e) => e.date === yesterday).map((e) => e.habit);
   }, [journal.data]);
+  // Tonight's bedtime works back from tomorrow's wake-up when the user told the coach one for that day.
+  const wakeTomorrow = journal.data ? wakeOn(journal.data.routine, shiftIso(journal.data.today, 1)) : null;
   const skip = useSkipToday({ date: goals.data?.today ?? today.date, goals: goals.data?.goals, saveProgramSkip: goals.setSkipped });
-  const { plan, hour } = useDayPlan({ today, history: history7Days, baseline, signals: metrics.signals, goals: goals.data?.goals, todayWorkouts: metrics.todayWorkouts, loggedYesterday, skippedToday: skip.skippedToday });
+  const { plan, hour } = useDayPlan({ today, history: history7Days, baseline, signals: metrics.signals, goals: goals.data?.goals, todayWorkouts: metrics.todayWorkouts, loggedYesterday, skippedToday: skip.skippedToday, wakeTomorrow });
   const tabProps = { tab, onChange: setTab };
   const staleNotice = showStaleNotice && <StaleDataNotice freshness={freshness} readingsFrom={readingsFrom} onRefresh={() => refresh()} />;
   const openApiTester = authStatus.isAdmin ? () => setApiTesterOpen(true) : undefined;

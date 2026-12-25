@@ -182,7 +182,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
                   <BedDouble className="w-3.5 h-3.5" />
                   Tonight
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Wake ~{displayClock(sleep.wake, locale)}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Wake {sleep.wakeFromCoachMemory ? "" : "~"}{displayClock(sleep.wake, locale)}</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">{displayClock(sleep.bedtime, locale)}</span>

@@ -1,3 +1,5 @@
+import type { Routine } from "../coach/routine";
+import { loadRoutine } from "../coach/routineLoader";
 import { coachStore } from "../coach/store";
 import { getDb } from "../db";
 import type { GoalContext } from "../goals/service";
@@ -17,6 +19,8 @@ export interface JournalPayload {
   recent: JournalEntry[];
   insights: HabitInsight[];
   memories: CoachMemory[];
+  /** Wake-up times by weekday that the memories mention, so tonight's bedtime can work back from tomorrow's. */
+  routine: Routine;
   /** False when journal and memories live only in server memory. */
   persistent: boolean;
 }
@@ -41,11 +45,13 @@ export async function loadJournal(ctx: GoalContext): Promise<JournalPayload> {
   const from = shiftIso(anchor, -INSIGHT_WINDOW_DAYS);
   const [{ today, days }, entries, memories] = await Promise.all([daysFor(ctx, from), store.journal(from), store.memories()]);
   const recentFrom = shiftIso(today, -13);
+  const routine = await loadRoutine(ctx.state.isDemo ? null : ctx.state.session?.user?.id, memories.map((m) => m.text)).catch(() => ({ wake: {} }));
   return {
     today,
     recent: entries.filter((e) => e.date >= recentFrom),
     insights: habitInsights(entries, days),
     memories,
+    routine,
     persistent: store.persistent,
   };
 }
