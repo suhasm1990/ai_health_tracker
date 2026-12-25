@@ -3,15 +3,13 @@ import Link from "next/link";
 /** `onOpenApiTester` is only passed for admins: the API Explorer is a developer tool, not a consumer feature. */
 export function Footer({ apiVersion, onOpenApiTester }: { apiVersion: string; onOpenApiTester?: () => void }) {
   return (
-    <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 mt-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:mt-6 sm:py-8 transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+    <footer className="mt-6 pt-6 sm:mt-10 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:mt-6 sm:py-8 transition-colors duration-200">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 pt-6 border-t border-slate-200/70 dark:border-white/[0.06]">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-col sm:flex-row sm:items-center space-y-1 sm:space-y-0 sm:space-x-2">
             <span className="font-semibold text-slate-700 dark:text-slate-300">AI Health Tracker</span>
             <span className="hidden sm:inline">•</span>
-            <span>Powered by Google Health API ({apiVersion})</span>
-            <span className="hidden sm:inline">•</span>
-            <span>Fitbit & Apple Health Compatible</span>
+            <span>Works with Fitbit, Pixel Watch and Apple Health (Google Health API {apiVersion})</span>
           </div>
           <div className="flex items-center gap-4">
             <Link href="/settings" className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">

@@ -130,7 +130,7 @@ export function SleepTimeline({ today, history: history7Days, longHistory }: Sle
 
   return (
     <Panel>
-      <PanelHeader icon={Moon} iconClass="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" title="Sleep & Recovery" subtitle={view === "today" ? "Sleep stages & architecture analysis" : `${days}-day sleep duration, score and restorative sleep`}>
+      <PanelHeader icon={Moon} iconClass="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" title="Sleep" subtitle={view === "today" ? "Last night's stages and timing" : `${days}-day sleep duration, score and restorative sleep`}>
         <ViewToggle value={view} options={views} onChange={setView} activeClass="bg-indigo-600" label="Sleep chart range" />
         {!noSleepLastNight && <div className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${active.rating.color}`}>
           <Sparkles className="w-3.5 h-3.5" />

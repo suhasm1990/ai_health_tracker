@@ -212,10 +212,10 @@ export function ChatAssistant({ ref, llm, suggestions = [], onGoalsChanged, onJo
       <button
         onClick={() => setIsOpen(true)}
         aria-label="Open Health AI Assistant"
-        className="hidden sm:flex fixed bottom-6 right-6 z-40 items-center sm:space-x-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white p-3.5 sm:px-4 sm:py-3 rounded-full shadow-xl shadow-emerald-900/30 hover:shadow-emerald-900/50 hover:scale-105 active:scale-95 transition-all duration-200"
+        className="hidden sm:flex fixed bottom-6 right-6 z-40 items-center gap-2 h-12 pl-4 pr-5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_12px_40px_-12px_rgb(15_23_42/0.6)] dark:shadow-[0_12px_40px_-12px_rgb(16_185_129/0.5)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
       >
-        <Sparkles className="w-5 h-5 text-emerald-100 shrink-0 animate-pulse" />
-        <span className="hidden sm:inline font-semibold text-sm tracking-tight pr-1">Ask your coach</span>
+        <Sparkles className="w-[18px] h-[18px] text-emerald-400 dark:text-emerald-600 shrink-0" />
+        <span className="font-semibold text-sm tracking-tight">Ask your coach</span>
       </button>
     );
   }

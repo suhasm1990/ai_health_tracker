@@ -25,7 +25,7 @@ export function MetricCard({ title, value, unit, icon: Icon, accent, isLoading =
   const percent = goal ? pct(goal.current, goal.target) : 0;
 
   return (
-    <div className="bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/80 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between transition-all hover:shadow-md dark:hover:shadow-slate-950/40 shadow-xs">
+    <div className="bg-white dark:bg-white/[0.035] border border-slate-200/80 dark:border-white/[0.07] rounded-3xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.12)] dark:shadow-none p-4 sm:p-5 flex flex-col justify-between transition-all hover:shadow-md dark:hover:shadow-slate-950/40 shadow-xs">
       <div>
         <div className="flex items-center justify-between">
           <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{title}</span>

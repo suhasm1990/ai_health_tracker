@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Battery, CalendarClock, BatteryCharging, BatteryLow, BatteryMedium, Cpu, Layers, RefreshCw, Scale, Smartphone, Watch, type LucideIcon } from "lucide-react";
+import { Activity, Battery, CalendarClock, BatteryCharging, BatteryLow, BatteryMedium, Cpu, RefreshCw, Scale, Smartphone, Watch, type LucideIcon } from "lucide-react";
 import type { DeviceIcon, PairedDevice } from "@/lib/types";
 import { formatRelativeTime } from "@/lib/utils";
 
@@ -80,25 +80,19 @@ function DeviceStatus({ device, onSync, isSyncing }: { device: PairedDevice; onS
 export function DeviceList({ devices, onSync, isSyncing, isDemo, onTryDemo }: DeviceListProps) {
   const count = devices.length;
   return (
-    <section className="bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs transition-colors duration-200">
+    <section className="bg-white dark:bg-white/[0.035] border border-slate-200/80 dark:border-white/[0.07] rounded-3xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.12)] dark:shadow-none p-4 sm:p-6 transition-colors duration-200">
       <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
-              <span className="sm:hidden">Devices & Sources</span>
-              <span className="hidden sm:inline">Connected Devices & Data Sources</span>
+              Your devices
             </h2>
             <span className="shrink-0 whitespace-nowrap text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-medium">
-              {count} <span className="hidden sm:inline">Contributing </span>
-              {count === 1 ? "Source" : "Sources"}
+              {count} {count === 1 ? "source" : "sources"}
             </span>
           </div>
-          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-detected wearables & synced telemetry platforms contributing to your unified metrics</p>
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Watches, phones and scales that send your data, and what each one sends</p>
         </div>
-        <span className="hidden sm:inline-flex shrink-0 items-center space-x-1.5 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700/60">
-          <Layers className="w-3.5 h-3.5 text-emerald-500" />
-          <span className="font-medium text-slate-700 dark:text-slate-300">All Sources Reconciled</span>
-        </span>
       </div>
 
       {count === 0 ? (

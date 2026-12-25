@@ -2,6 +2,7 @@
 
 import { ArrowRight, BedDouble, Check, Dumbbell, Footprints, ListChecks, Loader2, MessageCircle, Minus, Moon, SkipForward, Sparkles, Undo2, Wand2, type LucideIcon } from "lucide-react";
 import type { DayMode, DayPlan, PlanAction } from "@/lib/coach/dayPlan";
+import { PANEL_SURFACE } from "@/components/ui/Panel";
 import { useLocale } from "@/hooks/useLocale";
 import { displayClock } from "@/lib/locale";
 
@@ -51,8 +52,9 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
   const countable = plan.actions.filter((a) => !a.skipped).length;
 
   return (
-    <section aria-labelledby="today-plan-title" className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 shadow-sm">
-      <div className={`pointer-events-none absolute -top-24 -left-24 w-[28rem] h-[28rem] rounded-full bg-gradient-to-br ${style.glow} to-transparent blur-3xl opacity-80`} />
+    <section aria-labelledby="today-plan-title" className={`relative overflow-hidden ${PANEL_SURFACE}`}>
+      <div className="pointer-events-none absolute inset-0 hero-glow" />
+      <div className={`pointer-events-none absolute -top-32 -left-32 w-[30rem] h-[30rem] rounded-full bg-gradient-to-br ${style.glow} to-transparent blur-3xl opacity-70`} />
       {/* Two aligned rows on desktop: headline | session, then checklist | tonight. Phones stack headline, checklist, session, tonight. */}
       <div className="relative p-4 sm:p-6 lg:p-7 grid gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-5">
         {/* Headline and conversation starters */}
@@ -64,13 +66,13 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
               {style.label}
             </span>
           </div>
-          <p className="mt-3 text-sm font-medium text-slate-500 dark:text-slate-400">{greetingFor(hour, userName)}</p>
-          <h2 id="today-plan-title" className={`mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance ${isLoading ? "animate-pulse" : ""}`}>
+          <p className="mt-4 text-sm font-medium text-slate-500 dark:text-slate-400">{greetingFor(hour, userName)}</p>
+          <h2 id="today-plan-title" className={`mt-1 text-[28px] leading-[1.1] sm:text-4xl font-semibold tracking-[-0.025em] text-slate-900 dark:text-white text-balance ${isLoading ? "animate-pulse" : ""}`}>
             {isLoading ? "Reading your night…" : plan.headline}
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-prose">{plan.summary}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-prose">{plan.summary}</p>
 
-          <div className="mt-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="mt-6 flex items-center gap-2 eyebrow">
             <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
             Questions about today
           </div>
@@ -79,7 +81,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
               <button
                 key={label}
                 onClick={() => onAsk(prompt)}
-                className="group inline-flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                className="group inline-flex items-center gap-1.5 pl-3 pr-2.5 h-9 rounded-full text-[13px] font-semibold bg-white/80 dark:bg-white/[0.06] backdrop-blur text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:shadow-sm transition-all"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
                 {label}
@@ -91,7 +93,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
         </div>
 
         {/* Checklist */}
-        <article className="order-2 lg:order-3 h-full rounded-2xl p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60">
+        <article className="order-2 lg:order-3 h-full rounded-2xl p-4 sm:p-5 bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <ListChecks className="w-3.5 h-3.5 text-emerald-500" />
@@ -101,7 +103,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
               {doneCount} of {countable} done
             </span>
           </div>
-          <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-700/60">
+          <ul className="mt-2 divide-y divide-slate-200/80 dark:divide-white/[0.06]">
             {plan.actions.map((action) => {
               const Icon = ACTION_ICONS[action.id];
               return (
@@ -124,9 +126,9 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
         </article>
 
         {/* The workout */}
-        <article className="order-3 lg:order-2 h-full flex flex-col rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500/10 to-teal-500/5 text-slate-900 border border-emerald-500/25 dark:from-transparent dark:to-transparent dark:bg-slate-950/80 dark:text-white dark:border-slate-800 dark:shadow-lg">
+        <article className="order-3 lg:order-2 h-full flex flex-col rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500/10 to-teal-500/[0.03] text-slate-900 border border-emerald-500/20 dark:from-emerald-500/[0.09] dark:to-transparent dark:text-white dark:border-emerald-400/15">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300/80">
               <Dumbbell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               {workout.fromProgram ? "Today's session" : "Suggested workout"}
             </span>
@@ -149,7 +151,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
               </span>
             )}
             </div>
-            <h3 className="mt-2 text-xl font-bold tracking-tight">{workout.title}</h3>
+            <h3 className="mt-2 text-xl font-semibold tracking-tight">{workout.title}</h3>
             <p className="mt-1 mb-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{workout.detail}</p>
             {workout.original && (
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
@@ -185,7 +187,7 @@ export function TodayPlan({ plan, hour, userName, isLoading, onAsk, onSkip, skip
                 <span className="text-xs text-slate-500 dark:text-slate-400">Wake {sleep.wakeFromCoachMemory ? "" : "~"}{displayClock(sleep.wake, locale)}</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">{displayClock(sleep.bedtime, locale)}</span>
+                <span className="text-4xl font-semibold tracking-[-0.03em] text-slate-900 dark:text-white tabular-nums">{displayClock(sleep.bedtime, locale)}</span>
                 <span className="text-sm text-slate-500 dark:text-slate-400">lights out</span>
               </div>
               <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{sleep.reason}</p>

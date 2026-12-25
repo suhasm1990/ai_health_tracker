@@ -63,7 +63,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
   });
 
   return (
-    <section className="relative overflow-hidden bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-7 shadow-xs backdrop-blur-md transition-all duration-300">
+    <section className="relative overflow-hidden bg-white dark:bg-white/[0.035] border border-slate-200/80 dark:border-white/[0.07] rounded-3xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.12)] dark:shadow-none p-4 sm:p-7 transition-all duration-300">
       <div className={`absolute -top-24 -left-24 w-96 h-96 rounded-full bg-gradient-to-br ${styles.glow} blur-3xl pointer-events-none opacity-80 dark:opacity-50`} />
       <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-gradient-to-tl from-indigo-500/10 via-purple-500/5 to-transparent blur-3xl pointer-events-none" />
 
@@ -75,25 +75,25 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">Daily Readiness & Recovery</h2>
+                <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white tracking-tight">Readiness</h2>
                 <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">Last night against your own normal range</p>
               </div>
             </div>
             <div className="flex items-center space-x-2">
               {factors.autonomic.isPeak && (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center space-x-1 shadow-xs animate-pulse">
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center space-x-1 shadow-xs">
                   <Activity className="w-3.5 h-3.5" />
                   <span>HRV Peak ({factors.autonomic.hrvMs} ms)</span>
                 </span>
               )}
               <span className={`text-xs font-semibold px-3 py-1 rounded-full border shadow-xs flex items-center space-x-1.5 ${styles.badge}`}>
-                <span className="w-2 h-2 rounded-full bg-current animate-pulse inline-block" />
+                <span className="w-2 h-2 rounded-full bg-current inline-block" />
                 <span>{tier.label}</span>
               </span>
             </div>
           </div>
 
-          <div className="bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50 rounded-2xl p-3 sm:p-4">
+          <div className="bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06] rounded-2xl p-3 sm:p-4">
             <div className="flex items-start space-x-3">
               <div className="p-1.5 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0">
                 <Zap className="w-4 h-4" />
@@ -109,7 +109,7 @@ export function ReadinessScore({ today, history7Days, baseline }: ReadinessScore
             {FACTORS.map(({ key, label, icon: Icon, iconClass, textClass, bar, detail }) => {
               const factor = factors[key];
               return (
-                <div key={key} className="bg-slate-50/50 dark:bg-slate-800/30 rounded-xl p-2.5 border border-slate-200/40 dark:border-slate-800">
+                <div key={key} className="bg-slate-50/60 dark:bg-white/[0.03] rounded-xl p-2.5 border border-slate-200/50 dark:border-white/[0.06]">
                   <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1">
                     <span className="flex items-center space-x-1 text-[11px] font-medium">
                       <Icon className={`w-3.5 h-3.5 ${iconClass}`} />
