@@ -51,7 +51,7 @@ export function StepChart({ intradaySteps, history: history7Days, longHistory, s
 
   return (
     <Panel>
-      <PanelHeader icon={Footprints} iconClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" title="Step Activity" subtitle={view === "intraday" ? "Intraday hourly step distribution" : `${days}-day step trend`}>
+      <PanelHeader icon={Footprints} iconClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" title="Steps" subtitle={view === "intraday" ? "Steps by hour today" : `${days}-day step trend`}>
         <ViewToggle value={view} options={views} onChange={setView} label="Step chart range" />
       </PanelHeader>
 

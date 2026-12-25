@@ -1,5 +1,5 @@
 import { GOALS } from "./constants";
-import { recentBaseline } from "./baseline";
+import { BASELINE_WINDOW_DAYS, baselineFromDays } from "./baseline";
 import { dayLabel, emptyDay, lastDays, shiftIso, todayIso, zoneForBpm } from "./utils";
 import type {
   DailyMetricSummary,
@@ -168,13 +168,15 @@ export function getMockMetrics(today: string = todayIso()): HealthMetricsPayload
     ...HISTORY[i],
     sleepStages: mockStages(HISTORY[i].sleepDurationMinutes ?? GOALS.sleepMinutes, (i % 3) * 0.01),
   }));
+  const history = [...mockLongHistory(today), ...history7Days];
   return {
     today: history7Days[history7Days.length - 1],
     intradaySteps: MOCK_INTRADAY_STEPS,
     intradayHeartRate: MOCK_INTRADAY_HEART_RATE,
     history7Days,
-    history: [...mockLongHistory(today), ...history7Days],
-    baseline: recentBaseline(history7Days, today),
+    history,
+    // Like a signed-in account with stored history: a 30-day normal, so the demo shows a real readiness score.
+    baseline: baselineFromDays(history, today, BASELINE_WINDOW_DAYS, "stored"),
     freshness: { syncedToday: true, fallbackDate: null },
     todayWorkouts: [MOCK_TODAY_WORKOUT],
   };

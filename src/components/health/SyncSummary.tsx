@@ -25,7 +25,7 @@ export function SyncSummary({ devices, loadedAt, freshness, isDemo }: SyncSummar
   return (
     <div
       role="status"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 rounded-2xl border text-sm ${
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 rounded-full border text-sm ${
         ok ? "bg-emerald-500/5 border-emerald-500/20 text-slate-700 dark:text-slate-200" : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
       }`}
     >

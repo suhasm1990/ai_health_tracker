@@ -86,7 +86,7 @@ export function HeartRateChart({ intradayHeartRate, history: history7Days, longH
 
   return (
     <Panel>
-      <PanelHeader icon={Heart} iconClass="bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/20" title="Heart Rate" subtitle={view === "intraday" ? "Intraday 24h continuous readings" : `${days}-day resting, average and peak heart rate`}>
+      <PanelHeader icon={Heart} iconClass="bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/20" title="Heart rate" subtitle={view === "intraday" ? "Intraday 24h continuous readings" : `${days}-day resting, average and peak heart rate`}>
         <ViewToggle value={view} options={views} onChange={setView} activeClass="bg-rose-600" label="Heart rate chart range" />
       </PanelHeader>
 

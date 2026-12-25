@@ -4,8 +4,42 @@
 /* Class-based dark mode, toggled on <html> by the theme provider. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Design tokens. The dark neutrals are retuned from Tailwind's navy slate to a
+ * near-black graphite, so every existing slate-* class picks up the new look.
+ */
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-slate-50: #f6f7f9;
+  --color-slate-100: #eef0f3;
+  --color-slate-200: #e2e5ea;
+  --color-slate-300: #cdd2d9;
+  --color-slate-400: #9aa1ac;
+  --color-slate-500: #6b7280;
+  --color-slate-600: #4b5260;
+  --color-slate-700: #2f343d;
+  --color-slate-800: #1f232a;
+  --color-slate-900: #14171c;
+  --color-slate-950: #0a0c0f;
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+/* Numbers line up in columns and don't jiggle as they change. */
+.tabular,
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
 }
 button:not(:disabled),
 [role="button"]:not(:disabled) {
@@ -28,10 +62,10 @@ button:not(:disabled),
   background: #94a3b8;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #30363d;
+  background: #2f343d;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #484f58;
+  background: #4b5260;
 }
 
 /* Keyboard focus: one visible ring everywhere, shown for keyboard users only. */
@@ -42,6 +76,28 @@ button:not(:disabled),
 }
 
 @layer components {
+  /* Small uppercase label above a value or section. */
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-slate-500);
+  }
+  .dark .eyebrow {
+    color: var(--color-slate-400);
+  }
+  /* Soft ambient glow behind the hero; decorative only. */
+  .hero-glow {
+    background:
+      radial-gradient(60% 80% at 0% 0%, rgb(16 185 129 / 0.14), transparent 60%),
+      radial-gradient(50% 70% at 100% 0%, rgb(56 189 248 / 0.10), transparent 60%);
+  }
+  .dark .hero-glow {
+    background:
+      radial-gradient(60% 80% at 0% 0%, rgb(16 185 129 / 0.16), transparent 60%),
+      radial-gradient(50% 70% at 100% 0%, rgb(99 102 241 / 0.14), transparent 60%);
+  }
   /* Icon-only buttons keep their look but get a 44×44px hit area (WCAG 2.5.5 / Apple HIG). */
   .touch-target {
     position: relative;
@@ -67,4 +123,38 @@ button:not(:disabled),
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Score rings sweep in from zero once, on first paint. */
+@keyframes ring-sweep {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.ring-sweep {
+  animation: ring-sweep 1.1s var(--ease-spring) both;
+}
+
+/* Cards rise in gently, one after another, when a tab opens. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.stagger > * {
+  animation: rise-in 0.5s var(--ease-spring) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Native checkboxes, radios and ranges pick up the brand colour. */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: #10b981;
 }

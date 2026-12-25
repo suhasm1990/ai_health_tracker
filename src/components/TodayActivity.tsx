@@ -286,7 +286,7 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
       <PanelHeader
         icon={Activity}
         iconClass="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-        title="Today's Activity & Workouts"
+        title="Today's workouts"
         subtitle={
           hasWorkouts
             ? `${workouts.length} recorded ${workouts.length === 1 ? "workout session" : "workout sessions"} today • ${formatDuration(totalWorkoutMinutes)} total training`
@@ -406,9 +406,9 @@ export function TodayActivity({ workouts = [], today }: TodayActivityProps) {
                 <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 mb-2">
                   <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                     <Heart className="w-3.5 h-3.5 text-rose-500" />
-                    <span>Heart Rate Zone Intensity Breakdown</span>
+                    <span>Time in heart rate zones</span>
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Cardiovascular Demand Distribution</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400"></span>
                 </div>
 
                 {/* Progress bar */}

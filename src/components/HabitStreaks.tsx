@@ -63,18 +63,17 @@ export function HabitStreaks({ today, history7Days }: HabitStreaksProps) {
   }, [days]);
 
   return (
-    <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+    <section className="bg-white dark:bg-white/[0.035] border border-slate-200/80 dark:border-white/[0.07] rounded-3xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.12)] dark:shadow-none p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-4">
         <div className="flex items-center space-x-2.5">
           <div className="p-2 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-400 text-white shadow-sm shadow-amber-500/20">
-            <Flame className="w-4 h-4 animate-bounce" />
+            <Flame className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Habit Streaks & Milestone Badges</h3>
-              <span className="hidden sm:inline px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Resilience Engine</span>
+              <h3 className="text-[15px] sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white">Streaks & badges</h3>
             </div>
-            <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Consistent daily micro-habits compound into long-term vitality</p>
+            <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Small daily wins, kept up, add up</p>
           </div>
         </div>
 

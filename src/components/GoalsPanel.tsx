@@ -82,7 +82,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove, onCreated
   if (!data) {
     return (
       <Panel>
-        <PanelHeader icon={Target} iconClass="bg-emerald-500/10 text-emerald-500 border-emerald-500/20" title="Goals & Training" subtitle={error ?? "Loading your goals…"} />
+        <PanelHeader icon={Target} iconClass="bg-emerald-500/10 text-emerald-500 border-emerald-500/20" title="Goals" subtitle={error ?? "Loading your goals…"} />
         {!error && <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}
       </Panel>
     );
@@ -96,7 +96,7 @@ export function GoalsPanel({ data, error, onAsk, onOpenChat, onRemove, onCreated
       <PanelHeader
         icon={Target}
         iconClass="bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-        title="Goals & Training"
+        title="Goals"
         subtitle={goals.length ? "Tracked automatically from your wearable" : "Set a goal and it is tracked here automatically"}
       >
         {earned.length > 0 && (

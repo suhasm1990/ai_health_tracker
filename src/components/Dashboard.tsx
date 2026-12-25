@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, CloudOff, Flame, Footprints, Heart, Scale, Sparkles, Wind, X, Zap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudOff, Flame, Footprints, Scale, Sparkles, X, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import { JournalCard, MemoryCard } from "@/components/coach/JournalCard";
@@ -12,8 +12,9 @@ import { wakeOn } from "@/lib/coach/routine";
 import { SleepHabitsPanel } from "@/components/health/SleepHabitsPanel";
 import { VitalsPanel } from "@/components/health/VitalsPanel";
 import { ScoreRow } from "@/components/today/ScoreRow";
+import { WeeklyRecap } from "@/components/today/WeeklyRecap";
 import { LoadPanel } from "@/components/training/LoadPanel";
-import { BottomTabBar, TAB_PANEL_ID, TopTabs } from "@/components/shell/AppNav";
+import { BottomTabBar, TAB_PANEL_ID } from "@/components/shell/AppNav";
 import { SyncSummary } from "@/components/health/SyncSummary";
 import { ChatAssistant, type ChatAssistantHandle } from "@/components/ChatAssistant";
 import { DailyBriefing } from "@/components/DailyBriefing";
@@ -38,7 +39,7 @@ import { useSkipToday } from "@/hooks/useSkipToday";
 import { useTab } from "@/hooks/useTab";
 import { distanceIn, heightIn, useAccountPreferences, usePreferences, weightIn, type Preferences } from "@/lib/preferences";
 import type { DailyMetricSummary, DataFreshness, HealthMetricsPayload } from "@/lib/types";
-import { formatShortDate, shiftIso, withUnit } from "@/lib/utils";
+import { formatShortDate, shiftIso } from "@/lib/utils";
 
 // Modals load on first open, keeping them out of the initial bundle.
 const ApiTester = dynamic(() => import("@/components/ApiTester").then((m) => m.ApiTester), { ssr: false });
@@ -57,7 +58,8 @@ function withStepGoal(m: HealthMetricsPayload, stepsGoal: number): HealthMetrics
   return { ...m, today: { ...m.today, stepsGoal }, history7Days: m.history7Days.map((d) => ({ ...d, stepsGoal })), history: m.history?.map((d) => ({ ...d, stepsGoal })) };
 }
 
-const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: Preferences["units"], manualWeight: ManualEntry | null): MetricCardProps[] => [
+/** Resting heart rate and blood oxygen live in Vitals, on personal ranges, so they get no tile here. */
+const metricCards = (t: DailyMetricSummary, units: Preferences["units"], manualWeight: ManualEntry | null): MetricCardProps[] => [
   {
     title: "Daily Steps",
     value: t.steps,
@@ -92,32 +94,6 @@ const metricCards = (t: DailyMetricSummary, readingsFrom: string | null, units: 
     footerItems: [
       { label: "Avg Burn Rate", value: `${Math.round(t.caloriesBurned / 24)} kcal/hr` },
       { label: "Target", value: `${t.caloriesGoal.toLocaleString()} kcal` },
-    ],
-  },
-  {
-    title: "Resting HR",
-    value: t.restingHeartRate ?? "—",
-    unit: "bpm",
-    icon: Heart,
-    accent: "text-rose-400 bg-rose-500/10 border-rose-500/20",
-    subtitle: readingsFrom ? `Latest reading from ${readingsFrom}` : "Calculated over sleep & rest periods",
-    badge: { text: t.restingHeartRate && t.restingHeartRate <= 60 ? "Resting Optimal" : "Normal Resting", type: "positive" },
-    footerItems: [
-      { label: "Daily Range", value: t.restingHeartRate && t.maxHeartRate ? `${t.restingHeartRate}–${t.maxHeartRate} bpm` : "—" },
-      { label: "HRV (RMSSD)", value: withUnit(t.heartRateVariability, "ms") },
-    ],
-  },
-  {
-    title: "Blood Oxygen",
-    value: t.oxygenSaturation ?? "—",
-    unit: "%",
-    icon: Wind,
-    accent: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
-    subtitle: "Nightly blood oxygen average",
-    badge: { text: t.oxygenSaturation && t.oxygenSaturation >= 95 ? "Normal Range" : "Recorded Range", type: "positive" },
-    footerItems: [
-      { label: "Nightly Range", value: t.minOxygenSaturation && t.maxOxygenSaturation ? `${t.minOxygenSaturation}–${t.maxOxygenSaturation}%` : "—" },
-      { label: "Readings", value: t.oxygenSaturationSamples ? `${t.oxygenSaturationSamples} samples` : "Continuous" },
     ],
   },
   {
@@ -242,13 +218,15 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
         loadedAt={loadedAt}
         onOpenApiTester={openApiTester}
         onOpenShareCard={() => setShareOpen(true)}
+        tab={tab}
+        onTabChange={setTab}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-2 space-y-4 sm:space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8 pb-2 space-y-4 sm:space-y-6">
         {toast && <Toast notice={toast} onDismiss={dismissToast} />}
 
         {authStatus.isDemo && (
-          <div className="px-3 py-2.5 sm:px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+          <div className="px-3.5 py-2.5 sm:px-4 rounded-full bg-amber-500/[0.08] border border-amber-500/25 flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0 text-xs sm:text-sm">
               <Sparkles className="w-4 h-4 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
               {/* Shown in full on phones too: first-time visitors must know these numbers aren't theirs. */}
@@ -269,15 +247,15 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
           </div>
         )}
 
-        <TopTabs {...tabProps} />
         {staleNotice}
 
         <div id={TAB_PANEL_ID} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "today" && (
-          <div key="today" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
+          <div key="today" className="space-y-4 sm:space-y-6 stagger">
             <TodayPlan plan={plan} hour={hour} userName={userName} isLoading={isInitialLoading} onAsk={ask} onSkip={skip.setSkipped} skipPending={skip.pending} skipError={skip.error} />
             <ScoreRow plan={plan} today={today} isLoading={isInitialLoading} onOpen={setTab} onOpenReadiness={openReadiness} />
             <WellnessSignals signals={metrics.signals} onAsk={ask} />
+            <WeeklyRecap history={metrics.history ?? history7Days} todayIso={today.date} onAsk={ask} />
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-[1.5fr_1fr]">
               <JournalCard data={journal.data} error={journal.error} onToggle={journal.toggle} />
               <MemoryCard memories={journal.data?.memories ?? []} persistent={journal.data?.persistent ?? false} onForget={journal.forget} onTell={() => chat.current?.draft("Remember that ")} />
@@ -288,7 +266,7 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
         )}
 
         {tab === "training" && (
-          <div key="training" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
+          <div key="training" className="space-y-4 sm:space-y-6 stagger">
             <LoadPanel plan={plan} history={history7Days} baseline={baseline} onAsk={ask} />
             <StepChart intradaySteps={metrics.intradaySteps} history={history7Days} longHistory={metrics.history} stepGoal={today.stepsGoal} />
             <GoalsPanel data={goals.data} error={goals.error} onAsk={ask} onOpenChat={() => chat.current?.open()} onRemove={goals.archive} onCreated={goals.refresh} />
@@ -298,7 +276,7 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
         )}
 
         {tab === "health" && (
-          <div key="health" className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
+          <div key="health" className="space-y-4 sm:space-y-6 stagger">
             <div id="readiness" className="scroll-mt-20">
               <ReadinessScore today={today} history7Days={history7Days} baseline={baseline} />
             </div>
@@ -306,8 +284,8 @@ export function Dashboard({ initialAuthStatus, initialDevices, initialMetrics, i
             <SyncSummary devices={devices} loadedAt={loadedAt} freshness={freshness} isDemo={authStatus.isDemo} />
             <DeviceList devices={devices} onSync={() => refresh("Devices synced and metrics refreshed.")} isSyncing={isRefreshing} isDemo={authStatus.isDemo} onTryDemo={toggleDemo} />
             <VitalsPanel today={today} history={history7Days} baseline={baseline} onAsk={ask} />
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-              {metricCards(today, readingsFrom, prefs.units, latestManualWeight(manual.data?.entries)).map((card) => (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {metricCards(today, prefs.units, latestManualWeight(manual.data?.entries)).map((card) => (
                 <MetricCard key={card.title} {...card} isLoading={isInitialLoading} />
               ))}
             </div>

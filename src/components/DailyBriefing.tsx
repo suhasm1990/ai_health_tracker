@@ -135,7 +135,7 @@ export function DailyBriefing({ today, history7Days, baseline, userName, onOpenC
   ].filter((line) => line.text);
 
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-white dark:bg-gradient-to-br dark:from-slate-900/95 dark:via-slate-950/90 dark:to-black border border-slate-200 dark:border-slate-800/80 p-4 sm:p-6 shadow-sm dark:shadow-xl backdrop-blur-md transition-all duration-300 hover:border-slate-300 dark:hover:border-slate-600/60">
+    <section className="relative overflow-hidden bg-white dark:bg-white/[0.035] border border-slate-200/80 dark:border-white/[0.07] rounded-3xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.12)] dark:shadow-none p-4 sm:p-6 transition-all duration-300 hover:border-slate-300 dark:hover:border-slate-600/60">
       <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-gradient-to-br from-teal-500/15 via-indigo-500/10 to-transparent blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-gradient-to-tr from-emerald-500/10 via-cyan-500/10 to-transparent blur-3xl pointer-events-none" />
 

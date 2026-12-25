@@ -13,18 +13,32 @@ interface RingProps {
   label: string;
 }
 
-/** A single-value ring gauge that starts at 12 o'clock. */
+/**
+ * A single-value ring gauge that starts at 12 o'clock and sweeps in on first paint.
+ * pathLength=100 lets every dash be written on the 0-100 score scale.
+ */
 export function Ring({ value, size = 76, stroke = 8, colorClass, band, children, label }: RingProps) {
   const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const arc = (from: number, to: number) => ({ strokeDasharray: `${(Math.max(0, to - from) / 100) * c} ${c}`, strokeDashoffset: -(from / 100) * c });
+  const mid = size / 2;
+  const arc = (from: number, to: number) => ({ strokeDasharray: `${Math.max(0, to - from)} 100`, strokeDashoffset: -from });
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={label}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-slate-200 dark:stroke-slate-800" />
-        {band && <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className={`${colorClass} opacity-25`} stroke="currentColor" style={arc(band[0], band[1])} />}
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
+        <circle cx={mid} cy={mid} r={r} fill="none" strokeWidth={stroke} pathLength={100} className="stroke-slate-900/[0.07] dark:stroke-white/[0.08]" />
+        {band && <circle cx={mid} cy={mid} r={r} fill="none" strokeWidth={stroke} pathLength={100} className={`${colorClass} opacity-25`} stroke="currentColor" style={arc(band[0], band[1])} />}
         {value !== null && value > 0 && (
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" stroke="currentColor" className={`${colorClass} transition-[stroke-dasharray] duration-700 ease-out`} style={arc(0, Math.min(100, value))} />
+          <circle
+            cx={mid}
+            cy={mid}
+            r={r}
+            fill="none"
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            pathLength={100}
+            stroke="currentColor"
+            className={`${colorClass} ring-sweep dark:drop-shadow-[0_0_5px_color-mix(in_oklab,currentColor_45%,transparent)]`}
+            style={arc(0, Math.min(100, value))}
+          />
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
