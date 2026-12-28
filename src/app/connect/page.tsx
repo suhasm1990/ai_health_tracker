@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Activity, Brain, Database, Eye, LogIn, ShieldCheck, Smartphone } from "lucide-react";
+import { Activity, Brain, Database, Eye, LogIn, ShieldCheck } from "lucide-react";
+import { SetupGuide } from "@/components/connect/SetupGuide";
 import { listFreeModels, PROVIDER_LABELS, resolveLlmConfig } from "@/lib/llm/config";
 
 export const metadata: Metadata = {
   title: "Connect your data | AI Health Tracker",
-  description: "What connecting your Google account shares with AI Health Tracker, what is stored, and how to bring in iPhone and Apple Watch data.",
+  description: "What connecting your Google account shares with AI Health Tracker, what is stored, and how to set up Google Health with an iPhone, Android, Apple Watch, Oura, RingConn, WHOOP or Fitbit.",
 };
-
-const APPLE_SYNC_HELP = "https://support.google.com/googlehealth/answer/17037331";
 
 function Card({ icon: Icon, title, children }: { icon: typeof Activity; title: string; children: ReactNode }) {
   return (
@@ -37,9 +36,13 @@ export default function ConnectPage() {
         </Link>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Connect your health data</h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          The dashboard you saw is sample data. Connecting your Google account replaces it with your own. Here is what that means before Google asks you.
+          The dashboard you saw is sample data. Connecting your Google account replaces it with your own. Here is how to set it up, and what it means before Google asks you.
         </p>
       </header>
+
+      <SetupGuide />
+
+      <h2 className="pt-4 text-xl font-bold text-slate-900 dark:text-white">Before you connect</h2>
 
       <Card icon={Eye} title="What Google will ask you to share (read-only)">
         <ul className="list-disc pl-5 space-y-1">
@@ -57,27 +60,16 @@ export default function ConnectPage() {
           Daily summaries and workouts (the last 90 days to start, then a nightly update), your goals, journal and anything you ask the coach
           to remember, plus an encrypted token so the nightly sync can run. You can download or delete all of it at any time in Settings.
         </p>
+        <p>
+          The app&apos;s owner can see your health data on an admin page, to check that syncing works and spot possible concerns. Settings shows
+          you exactly what they see.
+        </p>
       </Card>
 
       <Card icon={Brain} title="What is sent to an AI">
         <p>
           Only when you use the coach: the numbers needed to answer your question are sent to {aiNames.length ? aiNames.join(" or ") : "no outside provider (the coach runs inside the app)"}.
           The dashboard itself, scores and charts never leave the app.
-        </p>
-      </Card>
-
-      <Card icon={Smartphone} title="Using an iPhone or Apple Watch?">
-        <p>Apple Health has no web connection, so your iPhone data reaches this app through Google Health:</p>
-        <ol className="list-decimal pl-5 space-y-1">
-          <li>Install the <strong>Google Health</strong> app on your iPhone and sign in with the same Google account you&apos;ll use here.</li>
-          <li>In Google Health, turn on <strong>Apple Health sync</strong> and allow it to read steps, workouts, heart rate, HRV and sleep.</li>
-          <li>Open Google Health once a day (or allow Background App Refresh) so new data uploads.</li>
-          <li>Come back here and connect. Data from your Apple Watch shows up as &ldquo;Apple Watch&rdquo; on the Health tab.</li>
-        </ol>
-        <p>
-          <a className="text-emerald-700 dark:text-emerald-400 underline underline-offset-2" href={APPLE_SYNC_HELP} target="_blank" rel="noreferrer">
-            Google&apos;s guide to syncing with Apple Health
-          </a>
         </p>
       </Card>
 
