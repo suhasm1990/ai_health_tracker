@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  MessageSquarePlus,
   Activity,
   AlertTriangle,
   AppWindow,
@@ -539,7 +540,16 @@ export function AdminDashboard({ overview, filter }: { overview: AdminOverview; 
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             Dashboard
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/admin/requests"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
+              Request a change
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Admin</h1>
