@@ -63,18 +63,33 @@ const isWatchSource = (ds: api.DataSource) => ds.device?.formFactor === "WATCH" 
 
 const isPhoneSource = (ds: api.DataSource) => ds.device?.formFactor === "PHONE" || has(ds.device?.model, "iphone") || has(ds.device?.displayName, "iphone");
 
+/**
+ * Wearables whose own app writes to Apple Health. Google names only the app on that data, with no
+ * device, so without this a ring's heart and sleep readings looked like an Apple Watch's.
+ */
+const APPLE_HEALTH_WEARABLE_APPS = new Set(["RingConn", "Oura", "WHOOP"]);
+
+/** The wearable whose app wrote this Apple Health data, e.g. "RingConn", if it is one we know. */
+const wearableAppOf = (ds: api.DataSource) => {
+  const app = appName(ds.application?.packageName);
+  return app && APPLE_HEALTH_WEARABLE_APPS.has(app) ? app : undefined;
+};
+
 /** Readings only a worn sensor can take. An iPhone measures none of them, so on Apple Health they come from an Apple Watch. */
 const WORN_SENSOR_READINGS = new Set(["heart rate", "resting heart rate", "HRV", "sleep", "breathing rate", "skin temperature", "blood oxygen"]);
 
 /**
  * Human name for a source. Apple data is split by the device that recorded it, always via Apple
- * Health. Google names the device only on some Apple data (the phone on steps, the watch on
- * workouts), so data that names neither goes by what it measures: heart and sleep readings to
- * the Apple Watch, everything else (steps, logged workouts, weight) to the iPhone it was kept on.
+ * Health. A ring or band whose own app wrote the data (RingConn, Oura, WHOOP) goes by that app.
+ * Google names the device only on some Apple data (the phone on steps, the watch on workouts),
+ * so data that names neither goes by what it measures: heart and sleep readings to the Apple
+ * Watch, everything else (steps, logged workouts, weight) to the iPhone it was kept on.
  */
 export function sourceName(ds: api.DataSource, label?: string): string | undefined {
   if (isAppleSource(ds)) {
     if (isWatchSource(ds)) return ds.device?.displayName && has(ds.device.displayName, "watch") ? ds.device.displayName : "Apple Watch";
+    const wearable = wearableAppOf(ds);
+    if (wearable) return wearable;
     if (isPhoneSource(ds)) return "iPhone";
     return label && WORN_SENSOR_READINGS.has(label) ? "Apple Watch" : "iPhone";
   }
@@ -88,7 +103,7 @@ function kindOf(ds: api.DataSource, name: string): SourceKind {
   if (form === "PHONE" || has(name, "iphone", "phone")) return "phone";
   if (form === "SCALE" || has(name, "scale", "aria")) return "scale";
   if (form === "CHEST_STRAP") return "chest strap";
-  if (form === "FITNESS_BAND" || has(name, "band", "fitbit", "charge", "inspire")) return "band";
+  if (form === "FITNESS_BAND" || has(name, "band", "fitbit", "charge", "inspire", "whoop")) return "band";
   return ds.device ? "other" : "app";
 }
 
@@ -151,7 +166,8 @@ export function addPoint(found: Map<string, SourceRecord>, pt: api.DataPoint, la
     via: viaOf(ds, name),
     kind: kindOf(ds, name),
     platform: ds.platform ?? null,
-    manufacturer: ds.device?.manufacturer ?? (isAppleSource(ds) ? "Apple" : null),
+    // A wearable's app writing to Apple Health does not make Apple its maker.
+    manufacturer: ds.device?.manufacturer ?? (isAppleSource(ds) && !wearableAppOf(ds) ? "Apple" : null),
     model: ds.device?.model ?? (form && !has(name, form) ? form : null),
     packageName: ds.application?.packageName ?? null,
     metrics: { [label]: when },
