@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { dataSources, type Db } from "./db";
-import { collectSources, type SourceRecord } from "./health/dataSources";
+import { collectSources, describeSource, misnamedSources, type SourceRecord } from "./health/dataSources";
 
 export interface StoredSource extends SourceRecord {
   /** When this app first saw data from it, which is no earlier than when source tracking began. */
@@ -47,6 +47,44 @@ export async function saveSources(db: Db, userId: string, sources: SourceRecord[
         updatedAt: sql.raw("excluded.updated_at"),
       },
     });
+  await fixMisnamedSources(db, userId, sources);
+}
+
+const newest = (a: Record<string, string>, b: Record<string, string>) => {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) if (!out[k] || Date.parse(v) > Date.parse(out[k])) out[k] = v;
+  return out;
+};
+
+/**
+ * Moves rows an older naming got wrong (a RingConn ring saved as "Apple Watch") to the name they
+ * get now, so the next read corrects them with no hand edits. History merges into the row this
+ * read wrote, keeping the earliest first-seen time, or the row is renamed when there is none.
+ */
+async function fixMisnamedSources(db: Db, userId: string, live: SourceRecord[]): Promise<void> {
+  const stored = await db.select().from(dataSources).where(eq(dataSources.userId, userId));
+  for (const fix of misnamedSources(stored, live)) {
+    const old = stored.find((r) => r.key === fix.from)!;
+    const target = stored.find((r) => r.key === fix.to);
+    const where = (key: string) => and(eq(dataSources.userId, userId), eq(dataSources.key, key));
+    if (target) {
+      await db
+        .update(dataSources)
+        .set({
+          metrics: newest(old.metrics, target.metrics),
+          firstSeenAt: old.firstSeenAt < target.firstSeenAt ? old.firstSeenAt : target.firstSeenAt,
+          lastDataAt: old.lastDataAt > target.lastDataAt ? old.lastDataAt : target.lastDataAt,
+          updatedAt: new Date(),
+        })
+        .where(where(fix.to));
+      await db.delete(dataSources).where(where(fix.from));
+    } else {
+      await db
+        .update(dataSources)
+        .set({ ...describeSource(fix.name, old.platform, old.packageName), updatedAt: new Date() })
+        .where(where(fix.from));
+    }
+  }
 }
 
 /** Reads a user's sources from Google and stores them. Never throws: sources are extra detail, never a reason to fail a sync. */

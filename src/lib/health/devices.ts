@@ -135,7 +135,8 @@ function mergeSource(found: Map<string, PairedDevice>, source: SourceRecord & { 
     displayName: source.name,
     model: [source.model && source.model !== source.name ? source.model : null, source.via ? `via ${source.via}` : null].filter(Boolean).join(" ") || source.name,
     deviceType: TYPES[source.kind] ?? "FITNESS_TRACKER",
-    manufacturer: source.manufacturer || (isApple ? "Apple" : source.via || "Health Connect"),
+    // On Apple Health only the watch and phone are Apple's; a ring like RingConn goes by its own name.
+    manufacturer: source.manufacturer || (isApple ? (source.kind === "watch" || source.kind === "phone" ? "Apple" : source.name) : source.via || "Health Connect"),
     hardwareVersion: undefined,
     firmwareVersion: source.via ?? "Connected",
     batteryStatus: "UNKNOWN",
