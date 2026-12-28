@@ -215,3 +215,47 @@ export type DailyMetricRow = typeof dailyMetrics.$inferSelect;
 export type NewDailyMetricRow = typeof dailyMetrics.$inferInsert;
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type NewWorkoutRow = typeof workouts.$inferInsert;
+
+/**
+ * Changes to the app that an admin asked for. Claude reads the open ones, builds each as a
+ * pull request for the owner to review, and records the PR here, so the admin sees progress.
+ */
+export const changeRequests = pgTable(
+  "change_requests",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** Copied at submit time, so the request still says who asked if the account goes. */
+    email: text("email").notNull(),
+    title: text("title").notNull(),
+    details: text("details").notNull(),
+    /** Where in the app it applies, e.g. "Today" or "/admin". */
+    area: text("area"),
+    /** "change" or "bug". */
+    kind: text("kind").notNull().default("change"),
+    /** new, building, pr_open, needs_info, done or declined. */
+    status: text("status").notNull().default("new"),
+    prUrl: text("pr_url"),
+    /** Claude's or the owner's reply shown to the admin: a question, or why it was declined. */
+    response: text("response"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+    updatedAt: tstz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("change_requests_status_created_idx").on(t.status, t.createdAt)]
+);
+
+/** Screenshots attached to a change request, shrunk in the browser before upload. */
+export const changeRequestImages = pgTable(
+  "change_request_images",
+  {
+    id: text("id").primaryKey(),
+    requestId: text("request_id").notNull().references(() => changeRequests.id, { onDelete: "cascade" }),
+    /** Order the admin attached them in. */
+    position: integer("position").notNull().default(0),
+    contentType: text("content_type").notNull(),
+    /** Base64 image bytes; small enough after resizing to keep in the database. */
+    data: text("data").notNull(),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("change_request_images_request_idx").on(t.requestId, t.position)]
+);
